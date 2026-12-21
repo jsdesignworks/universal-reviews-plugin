@@ -1,0 +1,237 @@
+<?php
+/**
+ * Server-side renderer shared by shortcodes and admin previews.
+ *
+ * @package JSDW_ReviewHub
+ */
+
+namespace JSDW\ReviewHub\Frontend;
+
+use JSDW\ReviewHub\Persistence\Repository;
+use JSDW\ReviewHub\Score;
+use JSDW\ReviewHub\Settings;
+use JSDW\ReviewHub\Summaries\Builder;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Renderer.
+ */
+class Renderer {
+
+	/**
+	 * Unique instance counter.
+	 *
+	 * @var int
+	 */
+	private static $seq = 0;
+
+	/**
+	 * Render a property or homepage rail.
+	 *
+	 * @param array $args Args.
+	 * @return string
+	 */
+	public static function rail( array $args ) {
+		Assets::need();
+		++self::$seq;
+		$uid     = 'jsdwrh-' . self::$seq . '-' . wp_unique_id();
+		$layout  = $args['layout'];
+		$home    = ( 'carousel' === $layout || 'portfolio' === ( $args['scope'] ?? '' ) );
+		$estate  = $args['estate'] ?? null;
+		$unit    = $args['unit'] ?? null;
+		$payload = null;
+
+		if ( $home ) {
+			$payload = Repository::rail( 'portfolio', 0, 'carousel' );
+			if ( ! $payload ) {
+				$payload = Builder::homepage_rail();
+			}
+		} else {
+			if ( ! $estate ) {
+				return self::empty_state( __( 'Reviews are not available for this property.', 'jsdw-review-hub' ) );
+			}
+			$scope_type = $unit ? 'unit' : 'estate';
+			$scope_id   = $unit ? (int) $unit['id'] : (int) $estate['id'];
+			$payload    = Repository::rail( $scope_type, $scope_id, 'property' );
+			if ( ! $payload ) {
+				$payload = Builder::property_rail( (int) $estate['id'], $unit ? (int) $unit['id'] : 0 );
+			}
+		}
+
+		$cards   = isset( $payload['cards'] ) ? $payload['cards'] : array();
+		$summary = isset( $payload['summary'] ) ? $payload['summary'] : array();
+		$heading = isset( $payload['heading'] ) ? $payload['heading'] : 'empty';
+		$label   = $home ? __( 'Across our estates', 'jsdw-review-hub' ) : ( $estate ? $estate['display_name'] : '' );
+		$title   = ( 'recent' === $heading ) ? __( 'Recent guest reviews', 'jsdw-review-hub' ) : __( 'Five-star stays', 'jsdw-review-hub' );
+		$avg     = isset( $summary['average'] ) ? $summary['average'] : null;
+		$count   = isset( $summary['eligible_count'] ) ? (int) $summary['eligible_count'] : 0;
+		$reviews_url = Resolver::testimonials_url();
+
+		ob_start();
+		include JSDWRH_PATH . 'templates/rail.php';
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Directory renderer.
+	 *
+	 * @param array $args Args.
+	 * @return string
+	 */
+	public static function directory( array $args ) {
+		Assets::need();
+		++self::$seq;
+		$uid = 'jsdwrh-dir-' . self::$seq . '-' . wp_unique_id();
+
+		$estates = Repository::estates();
+		$counts  = array();
+		$all     = Repository::summary( 'directory', 0 );
+		if ( ! $all ) {
+			Builder::write_directory_counts();
+			$all = Repository::summary( 'directory', 0 );
+		}
+		$all_count   = $all ? (int) $all['button_count'] : 0;
+		$estate_sums = Repository::summaries_by_type( 'directory_estate' );
+		foreach ( $estates as $estate ) {
+			$sum = isset( $estate_sums[ (int) $estate['id'] ] ) ? $estate_sums[ (int) $estate['id'] ] : null;
+			$counts[ (int) $estate['id'] ] = $sum ? (int) $sum['button_count'] : 0;
+		}
+
+		$selected_slug = '';
+		if ( isset( $_GET['jsdwrh_property'] ) ) {
+			$selected_slug = sanitize_title( wp_unslash( $_GET['jsdwrh_property'] ) );
+		} elseif ( isset( $_GET['property'] ) && ! get_query_var( 'property' ) ) {
+			$selected_slug = sanitize_title( wp_unslash( $_GET['property'] ) );
+		}
+		$selected      = null;
+		if ( $selected_slug ) {
+			$selected = Repository::estate_by_any( $selected_slug );
+			if ( ! $selected ) {
+				$selected_slug = '';
+			}
+		}
+
+		$query_args = array(
+			'limit' => (int) Settings::get( 'directory_per_page', 6 ),
+			'sort'  => isset( $_GET['sort'] ) ? sanitize_key( wp_unslash( $_GET['sort'] ) ) : 'newest',
+		);
+		if ( $selected ) {
+			$query_args['estate_id'] = (int) $selected['id'];
+		}
+		if ( ! empty( $_GET['unit'] ) ) {
+			$query_args['unit_id'] = absint( $_GET['unit'] );
+		}
+		if ( ! empty( $_GET['source'] ) ) {
+			$query_args['source'] = sanitize_key( wp_unslash( $_GET['source'] ) );
+		}
+		if ( ! empty( $_GET['occasion'] ) ) {
+			$query_args['occasion'] = sanitize_text_field( wp_unslash( $_GET['occasion'] ) );
+		}
+		if ( ! empty( $_GET['rating'] ) ) {
+			$query_args['rating'] = (int) $_GET['rating'];
+		}
+		if ( ! empty( $_GET['q'] ) ) {
+			$query_args['search'] = sanitize_text_field( wp_unslash( $_GET['q'] ) );
+		}
+		if ( ! empty( $args['category'] ) ) {
+			$query_args['category'] = sanitize_key( $args['category'] );
+		}
+
+		$result = Repository::query_public( $query_args );
+		$map    = Builder::estate_map();
+		$cards  = array();
+		foreach ( $result['items'] as $row ) {
+			$cards[] = Repository::public_card( $row, true, $map );
+		}
+
+		ob_start();
+		include JSDWRH_PATH . 'templates/directory.php';
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Rating badge.
+	 *
+	 * @param array|null $estate Estate.
+	 * @param bool       $show_count Show count.
+	 * @return string
+	 */
+	public static function rating( $estate, $show_count = true ) {
+		if ( ! $estate ) {
+			return '';
+		}
+		$summary = Repository::summary( 'estate', (int) $estate['id'] );
+		if ( ! $summary || ! $summary['scored_count'] ) {
+			return '<span class="jsdwrh-rating jsdwrh-rating--empty">' . esc_html__( 'No rating yet', 'jsdw-review-hub' ) . '</span>';
+		}
+		$html = '<span class="jsdwrh-rating"><span class="jsdwrh-stars" aria-hidden="true">★</span> <b>' . esc_html( Score::format( $summary['average'] ) ) . '</b> / 5';
+		if ( $show_count ) {
+			$html .= ' · ' . esc_html( (string) (int) $summary['eligible_count'] ) . ' ' . esc_html__( 'reviews', 'jsdw-review-hub' );
+		}
+		$html .= '</span>';
+		return $html;
+	}
+
+	/**
+	 * Empty state.
+	 *
+	 * @param string $message Message.
+	 * @return string
+	 */
+	public static function empty_state( $message ) {
+		return '<div class="jsdwrh-empty">' . esc_html( $message ) . '</div>';
+	}
+
+	/**
+	 * Direct review form.
+	 *
+	 * @param array|null $estate Estate.
+	 * @return string
+	 */
+	public static function form( $estate ) {
+		Assets::need();
+		if ( ! Settings::get( 'direct_form_enabled', 1 ) ) {
+			return '';
+		}
+		ob_start();
+		include JSDWRH_PATH . 'templates/form.php';
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Directory button label, configurable per estate.
+	 *
+	 * @param array $estate Estate row.
+	 * @return string
+	 */
+	public static function button_label( array $estate ) {
+		$labels = \JSDW\ReviewHub\Settings::get( 'estate_labels', array() );
+		if ( ! empty( $labels[ $estate['estate_key'] ] ) ) {
+			return (string) $labels[ $estate['estate_key'] ];
+		}
+		$aliases = json_decode( (string) ( $estate['aliases'] ?? '' ), true );
+		if ( is_array( $aliases ) && ! empty( $aliases['button_label'] ) ) {
+			return (string) $aliases['button_label'];
+		}
+		return (string) $estate['display_name'];
+	}
+
+	/**
+	 * Star markup.
+	 *
+	 * @param float|null $rating Rating.
+	 * @return string
+	 */
+	public static function stars( $rating ) {
+		if ( null === $rating ) {
+			return '';
+		}
+		$full = (int) round( (float) $rating );
+		$full = max( 0, min( 5, $full ) );
+		$label = sprintf( /* translators: %s rating */ __( '%s out of 5', 'jsdw-review-hub' ), (string) $rating );
+		return '<span class="jsdwrh-stars" aria-label="' . esc_attr( $label ) . '">' . str_repeat( '★', $full ) . str_repeat( '☆', 5 - $full ) . '</span>';
+	}
+}

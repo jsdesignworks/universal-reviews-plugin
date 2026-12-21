@@ -1,0 +1,162 @@
+<?php
+/**
+ * Standalone unit tests that do not require WordPress.
+ *
+ * @package JSDW_ReviewHub
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', '/tmp/' );
+}
+if ( ! function_exists( 'wp_strip_all_tags' ) ) {
+	function wp_strip_all_tags( $text ) {
+		return trim( strip_tags( (string) $text ) );
+	}
+}
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $data ) {
+		return json_encode( $data );
+	}
+}
+
+$failures = 0;
+$passes   = 0;
+
+function jsdwrh_assert( $cond, $msg ) {
+	global $failures, $passes;
+	if ( $cond ) {
+		++$passes;
+		echo "PASS  $msg\n";
+	} else {
+		++$failures;
+		echo "FAIL  $msg\n";
+	}
+}
+
+// Minimal stubs.
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $data ) {
+		return json_encode( $data );
+	}
+}
+if ( ! function_exists( 'wp_strip_all_tags' ) ) {
+	function wp_strip_all_tags( $text ) {
+		return trim( strip_tags( (string) $text ) );
+	}
+}
+
+require_once dirname( __DIR__, 2 ) . '/includes/IDs.php';
+require_once dirname( __DIR__, 2 ) . '/includes/Score.php';
+require_once dirname( __DIR__, 2 ) . '/includes/Text.php';
+require_once dirname( __DIR__, 2 ) . '/includes/Import/OalrParser.php';
+require_once dirname( __DIR__, 2 ) . '/includes/Import/CsvParser.php';
+require_once dirname( __DIR__, 2 ) . '/includes/Mapping/EpicProfile.php';
+
+use JSDW\ReviewHub\IDs;
+use JSDW\ReviewHub\Import\CsvParser;
+use JSDW\ReviewHub\Import\OalrParser;
+use JSDW\ReviewHub\Mapping\EpicProfile;
+use JSDW\ReviewHub\Score;
+use JSDW\ReviewHub\Text;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', '/tmp/' );
+}
+if ( ! defined( 'JSDWRH_PATH' ) ) {
+	define( 'JSDWRH_PATH', dirname( __DIR__, 2 ) . '/' );
+}
+
+$id = '1584564011533642394';
+jsdwrh_assert( IDs::str( $id ) === $id, '19-digit ID stays a string' );
+jsdwrh_assert( IDs::json_round_trip( $id ) === $id, '19-digit ID survives JSON round trip' );
+jsdwrh_assert( IDs::ownerrez_numeric( 'ORP424412' ) === '424412', 'ORP prefix stripped without numeric cast loss' );
+jsdwrh_assert( IDs::is_digit_id( $id ), 'digit ID accepted' );
+
+jsdwrh_assert( 4.67 === Score::average( 14, 3 ) || abs( Score::average( 14, 3 ) - 4.67 ) < 0.001, 'average uses sum and count' );
+jsdwrh_assert( null === Score::average( 0, 0 ), 'no average without scores' );
+jsdwrh_assert( Score::is_maximum( 5, 5 ), 'genuine five-star maximum' );
+jsdwrh_assert( ! Score::is_maximum( 4, 5 ), 'four is not maximum' );
+jsdwrh_assert( 4.5 === Score::to_five( 9, 10 ), 'approved 10-point conversion' );
+jsdwrh_assert( null === Score::to_five( 8, 7 ), 'unapproved scale rejected' );
+
+jsdwrh_assert( Text::normalize_compare( "Hello&nbsp;World" ) === 'hello world', 'normalize entities and case' );
+jsdwrh_assert( Text::is_formula( '=CMD()' ), 'CSV formula detected' );
+jsdwrh_assert( ! Text::is_formula( 'Family reunion' ), 'plain text is not a formula' );
+
+$fp1 = Text::fingerprint( array( 'estate' => '1', 'unit' => '0', 'source' => 'google', 'author' => 'A', 'scale' => '5', 'date' => '2026-01-01', 'precision' => 'day', 'text' => 'Nice stay' ) );
+$fp2 = Text::fingerprint( array( 'estate' => '1', 'unit' => '0', 'source' => 'google', 'author' => 'A', 'scale' => '5', 'date' => '2026-01-01', 'precision' => 'day', 'text' => 'Nice  stay' ) );
+jsdwrh_assert( $fp1 === $fp2, 'fingerprint ignores extra whitespace' );
+$fp3 = Text::fingerprint( array( 'estate' => '1', 'unit' => '0', 'source' => 'google', 'author' => 'B', 'scale' => '5', 'date' => '2026-01-01', 'precision' => 'day', 'text' => 'Nice stay' ) );
+jsdwrh_assert( $fp1 !== $fp3, 'different authors are not the same fingerprint' );
+
+$html = '<div class="rev" data-c="SE"><div class="rstars" role="img" aria-label="5 out of 5 stars">★★★★★</div><p>Great weekend with the family.</p><div class="rmeta"><b>Pat Q</b><span>Sweet Escape · via Google</span></div></div>';
+$parsed = OalrParser::parse( $html );
+jsdwrh_assert( 1 === $parsed['total'], 'OALR parser reads a review block' );
+jsdwrh_assert( 'google' === $parsed['records'][0]['origin_source'], 'OALR parser preserves Google origin' );
+jsdwrh_assert( null === $parsed['records'][0]['review_date'], 'missing dates stay missing' );
+
+$csv = CsvParser::parse( "estate_key,listing_id\nsweet,1584564011533642394\n" );
+jsdwrh_assert( '1584564011533642394' === $csv['rows'][0]['listing_id'], 'CSV listing ID remains a string' );
+$bad = CsvParser::parse( "estate_key,body\nsweet,=1+1\n" );
+jsdwrh_assert( ! empty( $bad['errors'] ), 'CSV formula rows rejected' );
+
+$map = EpicProfile::parse_source_map();
+jsdwrh_assert( count( $map ) >= 100, 'Epic source map loads bundled rows' );
+$long = false;
+foreach ( $map as $row ) {
+	if ( '1584564011533642394' === $row['listing_id'] ) {
+		$long = true;
+	}
+}
+jsdwrh_assert( $long, 'Epic source map keeps 19-digit Airbnb ID' );
+
+$live = '/tmp/inspect/oalr-reviews.html';
+if ( is_readable( $live ) ) {
+	$live_parsed = OalrParser::parse( file_get_contents( $live ) );
+	jsdwrh_assert( 1327 === $live_parsed['total'], 'Live OALR snapshot parses 1327 review blocks' );
+	$origin_total = 0;
+	foreach ( $live_parsed['counts'] as $c ) {
+		$origin_total += (int) $c['total'];
+	}
+	jsdwrh_assert( 1327 === $origin_total, 'OALR origin totals sum to parsed rows' );
+}
+
+require_once dirname( __DIR__, 2 ) . '/includes/Providers/ProviderInterface.php';
+require_once dirname( __DIR__, 2 ) . '/includes/Providers/OwnerRez.php';
+
+$fixture = array(
+	'id'              => 9001,
+	'property_id'     => 424412,
+	'listing_site'    => 'Airbnb',
+	'listing_site_id' => '1584564011533642394',
+	'date'            => '2026-08-12',
+	'display_name'    => 'Pat Q',
+	'stars'           => 5,
+	'title'           => 'Great weekend',
+	'body'            => 'The kitchen made group meals easy.',
+	'reviewer'        => 'guest',
+	'active'          => true,
+	'guest'           => array( 'email' => 'hidden@example.com' ),
+);
+if ( ! function_exists( 'sanitize_key' ) ) {
+	function sanitize_key( $key ) {
+		return strtolower( preg_replace( '/[^a-z0-9_\-]/', '', (string) $key ) );
+	}
+}
+if ( ! function_exists( 'get_option' ) ) {
+	function get_option( $key, $default = false ) {
+		return $default;
+	}
+}
+require_once dirname( __DIR__, 2 ) . '/includes/Settings.php';
+$or = new \JSDW\ReviewHub\Providers\OwnerRez();
+$norm = $or->normalize( $fixture );
+jsdwrh_assert( is_array( $norm ) && '1584564011533642394' === $norm['origin_review_id'], 'OwnerRez fixture keeps 19-digit listing site ID' );
+jsdwrh_assert( 'airbnb' === $norm['origin_source'], 'OwnerRez fixture preserves Airbnb origin' );
+jsdwrh_assert( ! isset( $norm['guest'] ) && false === strpos( wp_json_encode( $norm ), 'hidden@example.com' ), 'Guest identity is discarded' );
+$host = $fixture;
+$host['reviewer'] = 'host';
+jsdwrh_assert( null === $or->normalize( $host ), 'Host reviews of guests are excluded' );
+
+echo "\n$passes passed, $failures failed\n";
+exit( $failures ? 1 : 0 );

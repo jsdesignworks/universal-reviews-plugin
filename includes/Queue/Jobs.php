@@ -1,0 +1,229 @@
+<?php
+/**
+ * Background jobs. Failed providers do not empty valid reviews.
+ *
+ * @package JSDW_ReviewHub
+ */
+
+namespace JSDW\ReviewHub\Queue;
+
+use JSDW\ReviewHub\Clock;
+use JSDW\ReviewHub\Dedupe\Engine;
+use JSDW\ReviewHub\Import\Ingest;
+use JSDW\ReviewHub\Persistence\Repository;
+use JSDW\ReviewHub\Providers\GoogleBusiness;
+use JSDW\ReviewHub\Providers\OwnerRez;
+use JSDW\ReviewHub\Schema;
+use JSDW\ReviewHub\Settings;
+use JSDW\ReviewHub\Summaries\Builder;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Job handlers.
+ */
+class Jobs {
+
+	/**
+	 * OwnerRez sync. Requires confirmed mappings and credentials.
+	 *
+	 * @param array $args Args.
+	 */
+	public static function sync_ownerrez( $args = array() ) {
+		if ( Settings::get( 'clone_block_sync' ) ) {
+			return;
+		}
+		$token = Lease::acquire( 'ownerrez_sync', 300 );
+		if ( ! $token ) {
+			return;
+		}
+
+		$run_id = self::start_run( 'ownerrez', 'incremental' );
+		try {
+			$provider = new OwnerRez();
+			$status   = $provider->status();
+			if ( in_array( $status['state'], array( 'needs_credentials', 'needs_mapping' ), true ) ) {
+				self::finish_run( $run_id, 'blocked', $status['message'] );
+				return;
+			}
+			$test = $provider->test_connection();
+			if ( empty( $test['ok'] ) ) {
+				self::finish_run( $run_id, 'failed', $test['message'] );
+				return;
+			}
+
+			$confirmed = array();
+			foreach ( Repository::estates( true ) as $estate ) {
+				if ( in_array( $estate['mapping_status'], array( 'confirmed', 'active' ), true ) && $estate['ownerrez_property_id'] ) {
+					$confirmed[] = $estate['ownerrez_property_id'];
+				}
+			}
+			if ( ! $confirmed ) {
+				self::finish_run( $run_id, 'blocked', 'No confirmed OwnerRez property mappings.' );
+				return;
+			}
+
+			$page = $provider->fetch_all( array( 'property_ids' => $confirmed ) );
+			if ( empty( $page['ok'] ) ) {
+				self::finish_run( $run_id, 'failed', $page['message'] );
+				return;
+			}
+
+			$processed = 0;
+			foreach ( $page['items'] as $item ) {
+				$estate = self::estate_for_ownerrez( $item['listing_id'] );
+				if ( ! $estate ) {
+					continue;
+				}
+				$item['estate_id'] = (int) $estate['id'];
+				$item['run_id']    = $run_id;
+				Ingest::ingest( $item );
+				++$processed;
+			}
+			self::finish_run( $run_id, 'successful', '', $processed );
+			Scheduler::enqueue( 'jsdwrh_dedupe' );
+		} finally {
+			Lease::release( 'ownerrez_sync', $token );
+		}
+	}
+
+	/**
+	 * Google sync remains blocked without verified rights.
+	 *
+	 * @param array $args Args.
+	 */
+	public static function sync_google( $args = array() ) {
+		$provider = new GoogleBusiness();
+		$status   = $provider->status();
+		$run_id   = self::start_run( 'google', 'incremental' );
+		self::finish_run( $run_id, 'blocked', $status['message'] );
+	}
+
+	/**
+	 * Other providers: skip disabled sources.
+	 *
+	 * @param array $args Args.
+	 */
+	public static function sync_other( $args = array() ) {
+		Scheduler::enqueue( 'jsdwrh_dedupe' );
+	}
+
+	/**
+	 * Dedupe then rebuild.
+	 */
+	public static function dedupe() {
+		Engine::scan( 0 );
+		Scheduler::enqueue( 'jsdwrh_rebuild_summaries' );
+	}
+
+	/**
+	 * Rebuild snapshots.
+	 */
+	public static function rebuild_summaries() {
+		Builder::rebuild_all();
+	}
+
+	/**
+	 * Daily health and expiry.
+	 */
+	public static function health() {
+		global $wpdb;
+		$table = Schema::table( 'reviews' );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET published = 0, eligible = 0 WHERE expires_at IS NOT NULL AND expires_at <= %s", Clock::utc_now() ) );
+		Builder::rebuild_all();
+	}
+
+	/**
+	 * Monthly reconciliation placeholder that does not delete on empty responses.
+	 */
+	public static function reconcile() {
+		Scheduler::enqueue( 'jsdwrh_sync_ownerrez' );
+	}
+
+	/**
+	 * Import batch worker.
+	 *
+	 * @param array $args Args.
+	 */
+	public static function import_batch( $args = array() ) {
+		$batch_id = isset( $args['batch_id'] ) ? (int) $args['batch_id'] : 0;
+		if ( ! $batch_id ) {
+			return;
+		}
+		\JSDW\ReviewHub\Import\BatchRunner::run( $batch_id );
+	}
+
+	/**
+	 * Fallback when Action Scheduler is unavailable.
+	 *
+	 * @param string $hook Hook.
+	 * @param array  $args Args.
+	 */
+	public static function dispatch_fallback( $hook, array $args ) {
+		if ( ! wp_next_scheduled( $hook, $args ) ) {
+			wp_schedule_single_event( time() + 5, $hook, $args );
+		}
+	}
+
+	/**
+	 * Start a sync run row.
+	 *
+	 * @param string $provider Provider.
+	 * @param string $mode     Mode.
+	 * @return int
+	 */
+	public static function start_run( $provider, $mode ) {
+		global $wpdb;
+		$wpdb->insert(
+			Schema::table( 'sync_runs' ),
+			array(
+				'provider'      => $provider,
+				'mode'          => $mode,
+				'status'        => 'running',
+				'watermark_utc' => Clock::utc_now(),
+				'started_at'    => Clock::utc_now(),
+				'created_at'    => Clock::utc_now(),
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Finish a run.
+	 *
+	 * @param int    $run_id    Run ID.
+	 * @param string $status    Status.
+	 * @param string $error     Error.
+	 * @param int    $processed Count.
+	 */
+	public static function finish_run( $run_id, $status, $error = '', $processed = 0 ) {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'sync_runs' ),
+			array(
+				'status'      => $status,
+				'errors'      => $error,
+				'processed'   => (int) $processed,
+				'finished_at' => Clock::utc_now(),
+			),
+			array( 'id' => (int) $run_id )
+		);
+	}
+
+	/**
+	 * Find estate by OwnerRez ID.
+	 *
+	 * @param string $property_id Property ID.
+	 * @return array|null
+	 */
+	private static function estate_for_ownerrez( $property_id ) {
+		foreach ( Repository::estates( true ) as $estate ) {
+			if ( (string) $estate['ownerrez_property_id'] === (string) $property_id ) {
+				return $estate;
+			}
+		}
+		return null;
+	}
+}

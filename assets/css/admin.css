@@ -1,0 +1,7 @@
+.jsdwrh-admin .jsdwrh-panel{background:#fff;border:1px solid #dfe5ed;border-radius:8px;padding:16px;margin:16px 0}
+.jsdwrh-admin .jsdwrh-wizard-steps{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}
+.jsdwrh-admin .jsdwrh-wizard-steps li{background:#f1f2f3;border-radius:999px;padding:6px 10px}
+.jsdwrh-admin .jsdwrh-wizard-steps li[aria-current=step]{background:#132B47;color:#fff}
+.jsdwrh-admin .jsdwrh-wizard-nav{display:flex;flex-wrap:wrap;gap:8px}
+.jsdwrh-admin label{font-weight:600}
+.jsdwrh-admin input[type=text],.jsdwrh-admin input[type=email],.jsdwrh-admin input[type=password],.jsdwrh-admin input[type=number],.jsdwrh-admin select{min-height:36px}
