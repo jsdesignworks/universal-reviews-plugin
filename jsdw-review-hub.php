@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       JSDW Review Hub
  * Plugin URI:        https://jsdesignworks.com
- * Description:       Reusable guest review hub for vacation rental sites. Optional Epic Rentals profile. Read-only source adapters, mapping wizard, and scoped review displays.
+ * Description:       Reusable guest review hub for WordPress sites. Read-only OwnerRez and Guesty adapters, mapping wizard, and scoped review displays.
  * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.1

@@ -15,10 +15,10 @@ use JSDW\ReviewHub\IDs;
 use JSDW\ReviewHub\Import\BatchRunner;
 use JSDW\ReviewHub\Import\CsvParser;
 use JSDW\ReviewHub\Import\OalrParser;
-use JSDW\ReviewHub\Mapping\EpicProfile;
 use JSDW\ReviewHub\Mapping\Wizard;
 use JSDW\ReviewHub\Persistence\Repository;
 use JSDW\ReviewHub\Providers\GoogleBusiness;
+use JSDW\ReviewHub\Providers\Guesty;
 use JSDW\ReviewHub\Providers\OwnerRez;
 use JSDW\ReviewHub\Providers\Registry;
 use JSDW\ReviewHub\Queue\Scheduler;
@@ -122,9 +122,9 @@ class Menu {
 				SetupWizard::save_from_post();
 				self::notice( __( 'Setup progress saved.', 'jsdw-review-hub' ) );
 				break;
-			case 'load_epic':
-				Wizard::load_epic_preview();
-				self::notice( __( 'Epic Rentals configuration loaded as a preview. Mappings are not active.', 'jsdw-review-hub' ) );
+			case 'preview_discovered':
+				$preview = Wizard::preview_discovered_properties();
+				self::notice( sprintf( __( 'Preview mappings created from properties on this site: %d. Mappings are not active until confirmed.', 'jsdw-review-hub' ), count( $preview['estates'] ) ) );
 				break;
 			case 'confirm_mappings':
 				$ids = isset( $_POST['estate_ids'] ) ? array_map( 'absint', (array) $_POST['estate_ids'] ) : array();
@@ -141,7 +141,55 @@ class Menu {
 				break;
 			case 'disconnect_ownerrez':
 				delete_option( 'jsdwrh_ownerrez_secret' );
+				delete_option( 'jsdwrh_ownerrez_last_test' );
 				self::notice( __( 'OwnerRez credentials removed from Review Hub.', 'jsdw-review-hub' ) );
+				break;
+			case 'detect_guesty':
+				$detected = Guesty::detect_credentials();
+				$msg      = 'none' === $detected['source']
+					? __( 'No existing Guesty connection was detected. Review Hub did not copy any secrets.', 'jsdw-review-hub' )
+					: sprintf( /* translators: %s credential source */ __( 'Detection result: %s. Secrets are not displayed.', 'jsdw-review-hub' ), $detected['source'] );
+				self::notice( $msg, 'none' === $detected['source'] ? 'error' : 'success' );
+				break;
+			case 'save_guesty':
+				$client_id     = isset( $_POST['guesty_client_id'] ) ? sanitize_text_field( wp_unslash( $_POST['guesty_client_id'] ) ) : '';
+				$client_secret = isset( $_POST['guesty_client_secret'] ) ? trim( (string) wp_unslash( $_POST['guesty_client_secret'] ) ) : '';
+				if ( $client_id && $client_secret ) {
+					update_option( 'jsdwrh_guesty_secret', array( 'client_id' => $client_id, 'client_secret' => $client_secret ), false );
+					delete_option( 'jsdwrh_guesty_token' );
+					delete_option( 'jsdwrh_guesty_last_test' );
+					self::notice( __( 'Guesty credentials stored. They are never displayed after save. Run Test Connection before treating the source as connected.', 'jsdw-review-hub' ) );
+				} else {
+					self::notice( __( 'Guesty client ID and client secret are both required.', 'jsdw-review-hub' ), 'error' );
+				}
+				break;
+			case 'test_guesty':
+				$p = new Guesty();
+				$r = $p->test_connection();
+				self::notice( $r['message'], ! empty( $r['ok'] ) ? 'success' : 'error' );
+				break;
+			case 'retrieve_guesty_properties':
+				$p = new Guesty();
+				$r = $p->list_properties();
+				set_transient( 'jsdwrh_guesty_properties', $r, 10 * MINUTE_IN_SECONDS );
+				self::notice( $r['message'], ! empty( $r['ok'] ) ? 'success' : 'error' );
+				break;
+			case 'disconnect_guesty':
+				delete_option( 'jsdwrh_guesty_secret' );
+				delete_option( 'jsdwrh_guesty_token' );
+				delete_option( 'jsdwrh_guesty_last_test' );
+				self::notice( __( 'Guesty credentials removed from Review Hub.', 'jsdw-review-hub' ) );
+				break;
+			case 'save_guesty_allowlist':
+				$raw = isset( $_POST['guesty_allowlist'] ) ? sanitize_text_field( wp_unslash( $_POST['guesty_allowlist'] ) ) : '';
+				$ids = array_filter( array_map( array( IDs::class, 'str' ), array_map( 'trim', explode( ',', $raw ) ) ) );
+				Settings::update( array( 'guesty_allowlist' => array_values( $ids ) ) );
+				self::notice( __( 'Guesty allowlist saved. IDs were stored as strings.', 'jsdw-review-hub' ) );
+				break;
+			case 'sync_guesty':
+				Scheduler::enqueue( 'jsdwrh_sync_guesty' );
+				\JSDW\ReviewHub\Queue\Jobs::sync_guesty();
+				self::notice( __( 'Guesty sync queued. Check Sync History for the recorded result.', 'jsdw-review-hub' ) );
 				break;
 			case 'test_ownerrez':
 				$p = new OwnerRez();
@@ -176,7 +224,7 @@ class Menu {
 			case 'save_settings':
 				Settings::update(
 					array(
-						'property_post_type'    => sanitize_key( $_POST['property_post_type'] ?? 'property' ),
+						'property_post_type'    => sanitize_key( $_POST['property_post_type'] ?? '' ),
 						'ownerrez_meta_key'     => sanitize_key( $_POST['ownerrez_meta_key'] ?? 'ownerrez_property_id' ),
 						'uninstall_delete_data' => empty( $_POST['uninstall_delete_data'] ) ? 0 : 1,
 						'notifications_enabled' => empty( $_POST['notifications_enabled'] ) ? 0 : 1,
@@ -200,8 +248,9 @@ class Menu {
 				Engine::keep_separate( absint( $_POST['left_id'] ?? 0 ), absint( $_POST['right_id'] ?? 0 ) );
 				self::notice( __( 'Marked as distinct.', 'jsdw-review-hub' ) );
 				break;
+			case 'html_preview':
 			case 'oalr_preview':
-				self::oalr_preview();
+				self::html_preview();
 				break;
 			case 'csv_preview':
 				self::csv_preview();
@@ -224,8 +273,8 @@ class Menu {
 				self::notice( ! empty( $r['ok'] ) ? sprintf( __( 'Review inventory page retrieved: %d rows. Nothing was published.', 'jsdw-review-hub' ), count( $r['items'] ) ) : ( $r['message'] ?? __( 'Inventory request failed.', 'jsdw-review-hub' ) ), ! empty( $r['ok'] ) ? 'success' : 'error' );
 				break;
 			case 'refresh_mapping':
-				$preview = Wizard::load_epic_preview();
-				self::notice( sprintf( __( 'Mapping preview refreshed from the bundled source map. %d source rows remain unconfirmed.', 'jsdw-review-hub' ), count( $preview['sources'] ) ) );
+				$preview = Wizard::preview_discovered_properties();
+				self::notice( sprintf( __( 'Mapping preview refreshed from properties on this site. %d mappings remain unconfirmed.', 'jsdw-review-hub' ), count( $preview['estates'] ) ) );
 				break;
 			case 'preview_ownerrez':
 				$p = new OwnerRez();
@@ -369,14 +418,14 @@ class Menu {
 		}
 		echo '<form method="post">';
 		wp_nonce_field( 'jsdwrh_admin' );
-		echo '<input type="hidden" name="jsdwrh_action" value="load_epic">';
-		echo '<button class="button button-primary" id="jsdwrh-load-epic">' . esc_html__( 'Load Epic Rentals Configuration', 'jsdw-review-hub' ) . '</button>';
+		echo '<input type="hidden" name="jsdwrh_action" value="preview_discovered">';
+		echo '<button class="button button-primary" id="jsdwrh-preview-discovered">' . esc_html__( 'Create preview mappings from discovered properties', 'jsdw-review-hub' ) . '</button>';
 		echo '</form>';
-		echo '<h2>' . esc_html__( 'Mapped estates', 'jsdw-review-hub' ) . '</h2>';
+		echo '<h2>' . esc_html__( 'Mapped properties', 'jsdw-review-hub' ) . '</h2>';
 		echo '<form method="post">';
 		wp_nonce_field( 'jsdwrh_admin' );
 		echo '<input type="hidden" name="jsdwrh_action" value="confirm_mappings">';
-		echo '<table class="widefat striped" id="jsdwrh-estates-table"><thead><tr><th></th><th>' . esc_html__( 'Estate', 'jsdw-review-hub' ) . '</th><th>' . esc_html__( 'Slug', 'jsdw-review-hub' ) . '</th><th>' . esc_html__( 'Status', 'jsdw-review-hub' ) . '</th><th>' . esc_html__( 'Active', 'jsdw-review-hub' ) . '</th></tr></thead><tbody>';
+		echo '<table class="widefat striped" id="jsdwrh-estates-table"><thead><tr><th></th><th>' . esc_html__( 'Property', 'jsdw-review-hub' ) . '</th><th>' . esc_html__( 'Slug', 'jsdw-review-hub' ) . '</th><th>' . esc_html__( 'Status', 'jsdw-review-hub' ) . '</th><th>' . esc_html__( 'Active', 'jsdw-review-hub' ) . '</th></tr></thead><tbody>';
 		foreach ( Repository::estates( true ) as $estate ) {
 			echo '<tr><td><input type="checkbox" name="estate_ids[]" value="' . esc_attr( (string) $estate['id'] ) . '" id="jsdwrh-estate-' . esc_attr( (string) $estate['id'] ) . '"></td>';
 			echo '<td><label for="jsdwrh-estate-' . esc_attr( (string) $estate['id'] ) . '">' . esc_html( $estate['display_name'] ) . '</label></td>';
@@ -422,6 +471,7 @@ class Menu {
 			echo '<p><button class="button" name="jsdwrh_action" value="test_ownerrez" id="jsdwrh-test-or-' . esc_attr( $estate['estate_key'] ) . '">' . esc_html( sprintf( /* translators: %s property name */ __( 'Test OwnerRez Connection for %s', 'jsdw-review-hub' ), $estate['display_name'] ) ) . '</button></p>';
 		}
 		echo '</form>';
+		echo '</section>';
 		echo '<form method="post"><p><label for="jsdwrh-allowlist">' . esc_html__( 'OwnerRez property allowlist, comma separated IDs', 'jsdw-review-hub' ) . '</label><br>';
 		wp_nonce_field( 'jsdwrh_admin' );
 		echo '<input id="jsdwrh-allowlist" name="allowlist" class="regular-text" value="' . esc_attr( implode( ',', (array) Settings::get( 'ownerrez_allowlist', array() ) ) ) . '"> ';
@@ -434,6 +484,38 @@ class Menu {
 			}
 			echo '</ul>';
 		}
+
+		$gy = Registry::status_for( 'guesty' );
+		echo '<section class="jsdwrh-panel" id="jsdwrh-guesty-center"><h2>' . esc_html__( 'Guesty connection center', 'jsdw-review-hub' ) . '</h2>';
+		echo '<p><strong>' . esc_html__( 'Status:', 'jsdw-review-hub' ) . '</strong> ' . esc_html( $gy['label'] ) . '</p>';
+		echo '<p>' . esc_html( $gy['message'] ) . '</p>';
+		$gy_detected = Guesty::detect_credentials();
+		echo '<p>' . esc_html__( 'Credential source:', 'jsdw-review-hub' ) . ' ' . esc_html( $gy_detected['source'] ) . '</p>';
+		echo '<form method="post" id="jsdwrh-guesty-form">';
+		wp_nonce_field( 'jsdwrh_admin' );
+		echo '<p><label for="jsdwrh-guesty-id">' . esc_html__( 'Guesty Open API client ID', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-guesty-id" name="guesty_client_id" autocomplete="off"></p>';
+		echo '<p><label for="jsdwrh-guesty-secret">' . esc_html__( 'Guesty Open API client secret', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-guesty-secret" name="guesty_client_secret" type="password" autocomplete="new-password"></p>';
+		echo '<p><button class="button" name="jsdwrh_action" value="detect_guesty" id="jsdwrh-detect-guesty">' . esc_html__( 'Detect Existing Guesty Connection', 'jsdw-review-hub' ) . '</button> ';
+		echo '<button class="button" name="jsdwrh_action" value="save_guesty" id="jsdwrh-save-guesty">' . esc_html__( 'Connect Guesty', 'jsdw-review-hub' ) . '</button> ';
+		echo '<button class="button" name="jsdwrh_action" value="test_guesty" id="jsdwrh-test-guesty">' . esc_html__( 'Test Guesty Connection', 'jsdw-review-hub' ) . '</button> ';
+		echo '<button class="button" name="jsdwrh_action" value="retrieve_guesty_properties" id="jsdwrh-guesty-properties">' . esc_html__( 'Retrieve Available Guesty Listings', 'jsdw-review-hub' ) . '</button> ';
+		echo '<button class="button" name="jsdwrh_action" value="sync_guesty" id="jsdwrh-guesty-sync">' . esc_html__( 'Synchronize Guesty Reviews', 'jsdw-review-hub' ) . '</button> ';
+		echo '<button class="button" name="jsdwrh_action" value="disconnect_guesty" id="jsdwrh-guesty-disconnect">' . esc_html__( 'Disconnect Guesty', 'jsdw-review-hub' ) . '</button></p>';
+		echo '</form>';
+		echo '<form method="post"><p><label for="jsdwrh-guesty-allowlist">' . esc_html__( 'Guesty listing allowlist, comma separated IDs', 'jsdw-review-hub' ) . '</label><br>';
+		wp_nonce_field( 'jsdwrh_admin' );
+		echo '<input id="jsdwrh-guesty-allowlist" name="guesty_allowlist" class="regular-text" value="' . esc_attr( implode( ',', (array) Settings::get( 'guesty_allowlist', array() ) ) ) . '"> ';
+		echo '<button class="button" name="jsdwrh_action" value="save_guesty_allowlist">' . esc_html__( 'Save Guesty allowlist', 'jsdw-review-hub' ) . '</button></p></form>';
+		$gy_props = get_transient( 'jsdwrh_guesty_properties' );
+		if ( is_array( $gy_props ) && ! empty( $gy_props['items'] ) ) {
+			echo '<ul>';
+			foreach ( $gy_props['items'] as $item ) {
+				echo '<li>' . esc_html( $item['name'] . ' ID ' . $item['id'] ) . '</li>';
+			}
+			echo '</ul>';
+		}
+		echo '<p><a href="https://open-api-docs.guesty.com/docs/authentication" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Guesty Open API authentication', 'jsdw-review-hub' ) . '</a></p>';
+		echo '</section>';
 
 		$g = Registry::status_for( 'google' );
 		echo '<section class="jsdwrh-panel" id="jsdwrh-google-center"><h2>' . esc_html__( 'Google connection center', 'jsdw-review-hub' ) . '</h2>';
@@ -498,15 +580,15 @@ class Menu {
 	 * Import / export.
 	 */
 	private static function screen_import() {
-		echo '<h2>' . esc_html__( 'OALR archive snapshot', 'jsdw-review-hub' ) . '</h2>';
-		echo '<form method="post" enctype="multipart/form-data" id="jsdwrh-oalr-form">';
+		echo '<h2>' . esc_html__( 'Authorized HTML archive', 'jsdw-review-hub' ) . '</h2>';
+		echo '<form method="post" enctype="multipart/form-data" id="jsdwrh-html-form">';
 		wp_nonce_field( 'jsdwrh_admin' );
-		echo '<p><label for="jsdwrh-oalr-file">' . esc_html__( 'Authorized HTML snapshot', 'jsdw-review-hub' ) . '</label><br><input type="file" id="jsdwrh-oalr-file" name="oalr_file" accept=".html,.htm"></p>';
+		echo '<p><label for="jsdwrh-html-file">' . esc_html__( 'Authorized HTML snapshot', 'jsdw-review-hub' ) . '</label><br><input type="file" id="jsdwrh-html-file" name="html_file" accept=".html,.htm"></p>';
 		echo '<p><label><input type="checkbox" name="dry_run" value="1" checked> ' . esc_html__( 'Dry run', 'jsdw-review-hub' ) . '</label></p>';
-		echo '<button class="button button-primary" name="jsdwrh_action" value="oalr_preview" id="jsdwrh-oalr-analyze">' . esc_html__( 'Analyze snapshot', 'jsdw-review-hub' ) . '</button></form>';
-		$preview = get_transient( 'jsdwrh_oalr_preview' );
+		echo '<button class="button button-primary" name="jsdwrh_action" value="html_preview" id="jsdwrh-html-analyze">' . esc_html__( 'Analyze snapshot', 'jsdw-review-hub' ) . '</button></form>';
+		$preview = get_transient( 'jsdwrh_html_preview' );
 		if ( is_array( $preview ) ) {
-			echo '<h3>' . esc_html__( 'Preview totals', 'jsdw-review-hub' ) . '</h3><pre id="jsdwrh-oalr-preview">' . esc_html( wp_json_encode( $preview, JSON_PRETTY_PRINT ) ) . '</pre>';
+			echo '<h3>' . esc_html__( 'Preview totals', 'jsdw-review-hub' ) . '</h3><pre id="jsdwrh-html-preview">' . esc_html( wp_json_encode( $preview, JSON_PRETTY_PRINT ) ) . '</pre>';
 		}
 		echo '<h2>' . esc_html__( 'CSV or JSON import', 'jsdw-review-hub' ) . '</h2>';
 		echo '<form method="post" enctype="multipart/form-data">';
@@ -592,7 +674,7 @@ class Menu {
 	private static function screen_shortcodes() {
 		$codes = array(
 			'[jsdw_reviews property="current" layout="property" limit="10" stars="5"]',
-			'[jsdw_reviews property="the-sweet-escape" layout="property"]',
+			'[jsdw_reviews property="property-slug" layout="property"]',
 			'[jsdw_reviews layout="carousel" scope="portfolio" limit="10" autoplay="false"]',
 			'[jsdw_reviews_directory property_filter="buttons" show_counts="true" filters="property,unit,source,occasion,rating" per_page="6"]',
 			'[jsdw_reviews layout="grid" scope="portfolio" category="weddings" limit="6"]',
@@ -679,24 +761,24 @@ class Menu {
 	}
 
 	/**
-	 * Parse uploaded OALR snapshot.
+	 * Parse uploaded HTML archive snapshot.
 	 */
-	private static function oalr_preview() {
-		if ( empty( $_FILES['oalr_file']['tmp_name'] ) ) {
+	private static function html_preview() {
+		$file_key = ! empty( $_FILES['html_file']['tmp_name'] ) ? 'html_file' : 'oalr_file';
+		if ( empty( $_FILES[ $file_key ]['tmp_name'] ) ) {
 			self::notice( __( 'Choose an HTML snapshot first.', 'jsdw-review-hub' ), 'error' );
 			return;
 		}
-		$html   = file_get_contents( $_FILES['oalr_file']['tmp_name'] );
+		$html   = file_get_contents( $_FILES[ $file_key ]['tmp_name'] );
 		$parsed = OalrParser::parse( $html );
 		$preview = array(
 			'total'     => $parsed['total'],
 			'counts'    => $parsed['counts'],
 			'rejected'  => count( $parsed['rejected'] ),
-			'targets'   => OalrParser::historical_targets(),
 			'dry_run'   => ! empty( $_POST['dry_run'] ),
 		);
-		set_transient( 'jsdwrh_oalr_preview', $preview, HOUR_IN_SECONDS );
-		$batch = BatchRunner::create( 'oalr', array( 'records' => $parsed['records'] ), ! empty( $_POST['dry_run'] ) );
+		set_transient( 'jsdwrh_html_preview', $preview, HOUR_IN_SECONDS );
+		$batch = BatchRunner::create( 'html_archive', array( 'records' => $parsed['records'] ), ! empty( $_POST['dry_run'] ) );
 		if ( empty( $_POST['dry_run'] ) ) {
 			BatchRunner::run( $batch );
 		}
@@ -712,7 +794,7 @@ class Menu {
 			return;
 		}
 		$parsed = CsvParser::parse( file_get_contents( $_FILES['csv_file']['tmp_name'] ) );
-		set_transient( 'jsdwrh_oalr_preview', array( 'csv_rows' => count( $parsed['rows'] ), 'errors' => $parsed['errors'] ), HOUR_IN_SECONDS );
+		set_transient( 'jsdwrh_html_preview', array( 'csv_rows' => count( $parsed['rows'] ), 'errors' => $parsed['errors'] ), HOUR_IN_SECONDS );
 		self::notice( sprintf( __( 'CSV preview found %d rows.', 'jsdw-review-hub' ), count( $parsed['rows'] ) ) );
 	}
 

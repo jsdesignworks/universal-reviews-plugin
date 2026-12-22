@@ -24,51 +24,46 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Wizard {
 
 	/**
-	 * Load Epic preview into plugin tables without activating.
+	 * Create preview mappings from properties discovered on this site.
+	 * Mappings stay unconfirmed until an administrator confirms them.
 	 *
 	 * @return array
 	 */
-	public static function load_epic_preview() {
-		$preview = EpicProfile::preview();
-		update_option( 'jsdwrh_profile_preview', $preview, false );
-
-		foreach ( $preview['estates'] as $estate ) {
-			Repository::upsert_estate(
+	public static function preview_discovered_properties() {
+		$discovery = self::discover_properties();
+		$created   = array();
+		$order     = 10;
+		foreach ( $discovery['properties'] as $prop ) {
+			$id = Repository::upsert_estate(
 				array(
-					'estate_key'     => $estate['estate_key'],
-					'display_name'   => $estate['display_name'],
-					'public_slug'    => $estate['public_slug'],
-					'sort_order'     => $estate['sort_order'],
-					'active'         => isset( $estate['active'] ) ? (int) $estate['active'] : 1,
-					'mapping_status' => 'preview',
-					'aliases'        => array(
-						'button_label' => isset( $estate['button_label'] ) ? $estate['button_label'] : $estate['display_name'],
+					'estate_key'           => sanitize_key( $prop['slug'] ),
+					'display_name'         => $prop['title'],
+					'public_slug'          => $prop['slug'],
+					'wp_post_id'           => (int) $prop['post_id'],
+					'ownerrez_property_id' => $prop['ownerrez_property_id'],
+					'sort_order'           => $order,
+					'mapping_status'       => 'preview',
+					'aliases'              => array(
+						'button_label' => $prop['title'],
 					),
 				)
 			);
+			$created[] = $id;
+			$order    += 10;
 		}
-
-		foreach ( $preview['units'] as $unit ) {
-			$estate = Repository::estate_by_any( $unit['estate_key'] );
-			if ( ! $estate ) {
-				continue;
-			}
-			self::upsert_unit( (int) $estate['id'], $unit );
-		}
-
-		foreach ( $preview['sources'] as $row ) {
-			self::upsert_listing_lead( $row );
-		}
-
-		Settings::update(
+		update_option(
+			'jsdwrh_profile_preview',
 			array(
-				'profile'       => 'epic',
-				'estate_order'  => wp_list_pluck( $preview['estates'], 'estate_key' ),
-			)
+				'profile' => 'discovered',
+				'count'   => count( $created ),
+			),
+			false
 		);
-
-		Audit::log( 'epic_preview_loaded', 'profile', 0, array( 'rows' => count( $preview['sources'] ) ) );
-		return $preview;
+		Audit::log( 'discovered_preview_loaded', 'profile', 0, array( 'count' => count( $created ) ) );
+		return array(
+			'estates' => $created,
+			'sources' => array(),
+		);
 	}
 
 	/**
@@ -111,7 +106,15 @@ class Wizard {
 	 * @return array
 	 */
 	public static function discover_properties() {
-		$post_type = Settings::get( 'property_post_type', 'property' );
+		$post_type = \JSDW\ReviewHub\Frontend\Discovery::property_post_type();
+		if ( '' === $post_type ) {
+			return array(
+				'post_type'   => '',
+				'properties'  => array(),
+				'suggestions' => array(),
+				'read_only'   => true,
+			);
+		}
 		$meta_key  = Settings::get( 'ownerrez_meta_key', 'ownerrez_property_id' );
 		$posts     = get_posts(
 			array(

@@ -64,7 +64,7 @@ class Renderer {
 		$cards   = isset( $payload['cards'] ) ? $payload['cards'] : array();
 		$summary = isset( $payload['summary'] ) ? $payload['summary'] : array();
 		$heading = isset( $payload['heading'] ) ? $payload['heading'] : 'empty';
-		$label   = $home ? __( 'Across our estates', 'jsdw-review-hub' ) : ( $estate ? $estate['display_name'] : '' );
+		$label   = $home ? __( 'Across our properties', 'jsdw-review-hub' ) : ( $estate ? $estate['display_name'] : '' );
 		$title   = ( 'recent' === $heading ) ? __( 'Recent guest reviews', 'jsdw-review-hub' ) : __( 'Five-star stays', 'jsdw-review-hub' );
 		$avg     = isset( $summary['average'] ) ? $summary['average'] : null;
 		$count   = isset( $summary['eligible_count'] ) ? (int) $summary['eligible_count'] : 0;

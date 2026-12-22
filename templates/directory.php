@@ -10,6 +10,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $action = \JSDW\ReviewHub\Frontend\Resolver::testimonials_url();
+if ( ! $action ) {
+	$action = get_permalink();
+}
+if ( ! $action ) {
+	$action = home_url( '/' );
+}
 $sort   = isset( $_GET['sort'] ) ? sanitize_key( wp_unslash( $_GET['sort'] ) ) : 'newest';
 ?>
 <section class="jsdwrh-root jsdwrh-directory" id="<?php echo esc_attr( $uid ); ?>" data-jsdwrh-directory data-next="<?php echo esc_attr( $result['next'] ); ?>" data-total="<?php echo esc_attr( (string) (int) $result['total'] ); ?>" data-property="<?php echo $selected ? esc_attr( $selected['public_slug'] ) : ''; ?>">

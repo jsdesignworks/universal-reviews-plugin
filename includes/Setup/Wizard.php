@@ -73,8 +73,8 @@ class Wizard {
 		if ( isset( $_POST['profile'] ) ) {
 			$state['profile'] = sanitize_key( wp_unslash( $_POST['profile'] ) );
 			Settings::update( array( 'profile' => $state['profile'] ) );
-			if ( 'epic' === $state['profile'] ) {
-				MappingWizard::load_epic_preview();
+			if ( ! in_array( $state['profile'], array( 'generic', 'custom' ), true ) ) {
+				$state['profile'] = 'generic';
 			}
 		}
 		if ( 'skip' === $dir ) {
@@ -137,10 +137,9 @@ class Wizard {
 				echo '</ul>';
 				break;
 			case 2:
-				echo '<p><label><input type="radio" name="profile" value="epic" ' . checked( $state['profile'], 'epic', false ) . '> ' . esc_html__( 'Epic Rentals / OALR', 'jsdw-review-hub' ) . '</label></p>';
-				echo '<p><label><input type="radio" name="profile" value="generic" ' . checked( $state['profile'], 'generic', false ) . '> ' . esc_html__( 'Generic Vacation Rental', 'jsdw-review-hub' ) . '</label></p>';
+				echo '<p><label><input type="radio" name="profile" value="generic" ' . checked( $state['profile'], 'generic', false ) . '> ' . esc_html__( 'Generic property site', 'jsdw-review-hub' ) . '</label></p>';
 				echo '<p><label><input type="radio" name="profile" value="custom" ' . checked( $state['profile'], 'custom', false ) . '> ' . esc_html__( 'Custom', 'jsdw-review-hub' ) . '</label></p>';
-				echo '<p>' . esc_html__( 'Loading the Epic profile previews the bundled source map. Unverified mappings stay inactive.', 'jsdw-review-hub' ) . '</p>';
+				echo '<p>' . esc_html__( 'Review Hub discovers properties and the testimonials page from this site. No client property list is loaded by default.', 'jsdw-review-hub' ) . '</p>';
 				break;
 			case 3:
 				$d = MappingWizard::discover_properties();
@@ -151,14 +150,14 @@ class Wizard {
 				echo '</ul>';
 				break;
 			case 4:
-				foreach ( array( 'ownerrez', 'google', 'direct' ) as $slug ) {
+				foreach ( array( 'ownerrez', 'guesty', 'google', 'direct' ) as $slug ) {
 					$st = Registry::status_for( $slug );
 					echo '<p><strong>' . esc_html( $slug ) . ':</strong> ' . esc_html( $st['label'] . '. ' . $st['message'] ) . '</p>';
 				}
 				echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=jsdwrh-sources' ) ) . '">' . esc_html__( 'Open Sources', 'jsdw-review-hub' ) . '</a></p>';
 				break;
 			case 5:
-				echo '<p>' . esc_html__( 'Upload an authorized OALR HTML snapshot on Import / Export. Dry run first. Do not auto-publish.', 'jsdw-review-hub' ) . '</p>';
+				echo '<p>' . esc_html__( 'Upload an authorized HTML, CSV, or JSON snapshot on Import / Export. Dry run first. Do not auto-publish.', 'jsdw-review-hub' ) . '</p>';
 				break;
 			case 6:
 				echo '<p>' . esc_html__( 'Duplicate prevention uses occurrence IDs, fingerprints, and a human review queue. Unrelated short reviews stay separate.', 'jsdw-review-hub' ) . '</p>';
@@ -194,8 +193,11 @@ class Wizard {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 		$checks[] = is_plugin_active( 'ownerrez/ownerrez.php' ) || get_option( 'ownerrez_username' ) ? 'OwnerRez plugin signals detected' : 'Official OwnerRez plugin not detected';
-		$checks[] = post_type_exists( Settings::get( 'property_post_type', 'property' ) ) ? 'Property post type exists' : 'Configured property post type is missing';
-		$checks[] = get_page_by_path( 'reviews' ) ? 'A reviews page exists' : 'No page with slug reviews was found';
+		$detected_type = \JSDW\ReviewHub\Frontend\Discovery::property_post_type();
+		$checks[]      = $detected_type ? 'Property post type detected: ' . $detected_type : 'No property post type was detected on this site';
+		$testimonials  = \JSDW\ReviewHub\Frontend\Discovery::testimonials_page_id();
+		$checks[]      = $testimonials ? 'Testimonials page detected: ' . get_the_title( $testimonials ) : 'No testimonials page was detected on this site';
+		$checks[]      = is_plugin_active( 'guesty/guesty.php' ) ? 'A Guesty plugin signal was detected' : 'No Guesty plugin signal was detected';
 		return array( 'checks' => $checks );
 	}
 
@@ -211,9 +213,9 @@ class Wizard {
 		$estates = Repository::estates( true );
 		if ( $estates ) {
 			++$done;
-			$items[] = 'Estates loaded: ' . count( $estates );
+			$items[] = 'Properties loaded: ' . count( $estates );
 		} else {
-			$items[] = 'Required: load or create estate mappings';
+			$items[] = 'Required: discover or create property mappings';
 		}
 		$confirmed = 0;
 		foreach ( $estates as $estate ) {
@@ -228,11 +230,12 @@ class Wizard {
 			$items[] = 'Required: confirm at least one mapping';
 		}
 		$or = Registry::status_for( 'ownerrez' );
-		if ( 'needs_credentials' !== $or['state'] ) {
+		$gy = Registry::status_for( 'guesty' );
+		if ( 'needs_credentials' !== $or['state'] || 'needs_credentials' !== $gy['state'] ) {
 			++$done;
-			$items[] = 'OwnerRez credentials present';
+			$items[] = 'A channel manager credential is present';
 		} else {
-			$items[] = 'Awaiting credentials: OwnerRez';
+			$items[] = 'Awaiting credentials: OwnerRez or Guesty';
 		}
 		$summary = \JSDW\ReviewHub\Persistence\Repository::summary( 'portfolio', 0 );
 		if ( $summary && (int) $summary['eligible_count'] > 0 ) {
@@ -268,7 +271,9 @@ class Wizard {
 		$rows[] = array( 'check' => 'Reviews table', 'result' => $exists ? 'present' : 'missing' );
 		$rows[] = array( 'check' => 'Action Scheduler', 'result' => Scheduler::ready() ? 'ready' : 'unavailable' );
 		$rows[] = array( 'check' => 'OwnerRez', 'result' => Registry::status_for( 'ownerrez' )['label'] );
+		$rows[] = array( 'check' => 'Guesty', 'result' => Registry::status_for( 'guesty' )['label'] );
 		$rows[] = array( 'check' => 'Google', 'result' => Registry::status_for( 'google' )['label'] );
+		$rows[] = array( 'check' => 'Property post type', 'result' => \JSDW\ReviewHub\Frontend\Discovery::property_post_type() ? \JSDW\ReviewHub\Frontend\Discovery::property_post_type() : 'not detected' );
 		$rows[] = array( 'check' => 'Clone sync block', 'result' => Settings::get( 'clone_block_sync' ) ? 'blocked' : 'off' );
 		return $rows;
 	}

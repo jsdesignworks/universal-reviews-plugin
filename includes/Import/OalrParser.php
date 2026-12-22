@@ -1,6 +1,6 @@
 <?php
 /**
- * Parser for an authorized OALR guest_reviews.html snapshot.
+ * Parser for an authorized HTML review archive snapshot.
  *
  * @package JSDW_ReviewHub
  */
@@ -19,21 +19,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 class OalrParser {
 
 	/**
-	 * Property code map from the live archive.
+	 * Property codes are taken from the uploaded snapshot. No client map is bundled.
 	 *
 	 * @return array
 	 */
 	public static function code_map() {
-		return array(
-			'GE'  => 'lakeside',
-			'GE2' => 'parkside',
-			'SE'  => 'sweet',
-			'CL'  => 'louisa',
-			'SS'  => 'lucy',
-			'CK'  => 'clear',
-			'JS'  => 'jessamine',
-			'MD'  => 'medina',
-		);
+		return array();
 	}
 
 	/**
@@ -66,8 +57,13 @@ class OalrParser {
 			if ( preg_match( '/data-c="([^"]+)"/', $attrs, $cm ) ) {
 				$code = $cm[1];
 			}
+			if ( '' === $code ) {
+				$rejected[] = array( 'reason' => 'missing property code', 'code' => $code );
+				continue;
+			}
 			$map = self::code_map();
-			if ( ! isset( $map[ $code ] ) ) {
+			$estate_key = isset( $map[ $code ] ) ? $map[ $code ] : strtolower( preg_replace( '/[^A-Za-z0-9_\-]/', '', $code ) );
+			if ( '' === $estate_key ) {
 				$rejected[] = array( 'reason' => 'unknown property code', 'code' => $code );
 				continue;
 			}
@@ -118,7 +114,7 @@ class OalrParser {
 			$seen[ $key ] = true;
 
 			$records[] = array(
-				'estate_key'     => $map[ $code ],
+				'estate_key'     => $estate_key,
 				'property_code'  => $code,
 				'display_name'   => $name,
 				'body'           => $text,
@@ -127,7 +123,7 @@ class OalrParser {
 				'origin_source'  => $origin,
 				'review_date'    => null,
 				'date_precision' => 'unknown',
-				'provider'       => 'oalr',
+				'provider'       => 'html_archive',
 			);
 		}
 
@@ -154,20 +150,11 @@ class OalrParser {
 	}
 
 	/**
-	 * Historical audit targets. Observations, not live totals.
+	 * No bundled historical totals. Counts come from the uploaded snapshot.
 	 *
 	 * @return array
 	 */
 	public static function historical_targets() {
-		return array(
-			'lakeside'  => array( 250, 1, 0, 0, 251 ),
-			'parkside'  => array( 206, 0, 1, 0, 207 ),
-			'sweet'     => array( 255, 2, 0, 0, 257 ),
-			'louisa'    => array( 83, 2, 0, 0, 85 ),
-			'lucy'      => array( 0, 58, 3, 24, 85 ),
-			'clear'     => array( 0, 187, 2, 15, 204 ),
-			'jessamine' => array( 0, 137, 7, 16, 160 ),
-			'medina'    => array( 51, 17, 1, 9, 78 ),
-		);
+		return array();
 	}
 }

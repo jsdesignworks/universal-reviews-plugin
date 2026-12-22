@@ -66,9 +66,9 @@ $detail_id = $uid . '-detail';
 					<h3><?php echo esc_html( $card['title'] ); ?></h3>
 				<?php endif; ?>
 				<p><?php echo esc_html( $card['excerpt'] ); ?></p>
-				<?php if ( $home ) : ?>
+				<?php if ( $home && $reviews_url ) : ?>
 					<a class="jsdwrh-link" href="<?php echo esc_url( $reviews_url ); ?>"><?php echo esc_html__( 'Read more', 'jsdw-review-hub' ); ?></a>
-				<?php else : ?>
+				<?php elseif ( ! $home ) : ?>
 					<button type="button" class="jsdwrh-link" data-jsdwrh-read="<?php echo esc_attr( (string) (int) $card['id'] ); ?>"><?php echo esc_html__( 'Read review', 'jsdw-review-hub' ); ?></button>
 				<?php endif; ?>
 			</article>
@@ -77,13 +77,15 @@ $detail_id = $uid . '-detail';
 	<div class="jsdwrh-bottom">
 		<small data-jsdwrh-range aria-live="polite"></small>
 		<div class="jsdwrh-track" aria-hidden="true"><div data-jsdwrh-track></div></div>
-		<?php if ( $home ) : ?>
+		<?php if ( $home && $reviews_url ) : ?>
 			<a class="jsdwrh-primary" href="<?php echo esc_url( $reviews_url ); ?>"><?php echo esc_html__( 'Read more', 'jsdw-review-hub' ); ?></a>
-		<?php else : ?>
+		<?php elseif ( ! $home ) : ?>
 			<button type="button" class="jsdwrh-primary" data-jsdwrh-view aria-haspopup="dialog"><?php echo esc_html__( 'View more', 'jsdw-review-hub' ); ?></button>
+			<?php if ( $reviews_url ) : ?>
 			<noscript>
 				<a class="jsdwrh-primary" href="<?php echo esc_url( add_query_arg( 'jsdwrh_property', $estate ? $estate['public_slug'] : '', $reviews_url ) ); ?>"><?php echo esc_html__( 'View more', 'jsdw-review-hub' ); ?></a>
 			</noscript>
+			<?php endif; ?>
 		<?php endif; ?>
 	</div>
 	<?php endif; ?>

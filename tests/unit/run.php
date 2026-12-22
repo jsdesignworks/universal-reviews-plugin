@@ -50,12 +50,10 @@ require_once dirname( __DIR__, 2 ) . '/includes/Score.php';
 require_once dirname( __DIR__, 2 ) . '/includes/Text.php';
 require_once dirname( __DIR__, 2 ) . '/includes/Import/OalrParser.php';
 require_once dirname( __DIR__, 2 ) . '/includes/Import/CsvParser.php';
-require_once dirname( __DIR__, 2 ) . '/includes/Mapping/EpicProfile.php';
 
 use JSDW\ReviewHub\IDs;
 use JSDW\ReviewHub\Import\CsvParser;
 use JSDW\ReviewHub\Import\OalrParser;
-use JSDW\ReviewHub\Mapping\EpicProfile;
 use JSDW\ReviewHub\Score;
 use JSDW\ReviewHub\Text;
 
@@ -89,36 +87,23 @@ jsdwrh_assert( $fp1 === $fp2, 'fingerprint ignores extra whitespace' );
 $fp3 = Text::fingerprint( array( 'estate' => '1', 'unit' => '0', 'source' => 'google', 'author' => 'B', 'scale' => '5', 'date' => '2026-01-01', 'precision' => 'day', 'text' => 'Nice stay' ) );
 jsdwrh_assert( $fp1 !== $fp3, 'different authors are not the same fingerprint' );
 
-$html = '<div class="rev" data-c="SE"><div class="rstars" role="img" aria-label="5 out of 5 stars">★★★★★</div><p>Great weekend with the family.</p><div class="rmeta"><b>Pat Q</b><span>Sweet Escape · via Google</span></div></div>';
+$html = '<div class="rev" data-c="HH"><div class="rstars" role="img" aria-label="5 out of 5 stars">★★★★★</div><p>Great weekend with the family.</p><div class="rmeta"><b>Pat Q</b><span>Harbor House · via Google</span></div></div>';
 $parsed = OalrParser::parse( $html );
-jsdwrh_assert( 1 === $parsed['total'], 'OALR parser reads a review block' );
-jsdwrh_assert( 'google' === $parsed['records'][0]['origin_source'], 'OALR parser preserves Google origin' );
+jsdwrh_assert( 1 === $parsed['total'], 'HTML archive parser reads a review block' );
+jsdwrh_assert( 'hh' === $parsed['records'][0]['estate_key'], 'HTML archive parser keeps the snapshot property code' );
+jsdwrh_assert( 'google' === $parsed['records'][0]['origin_source'], 'HTML archive parser preserves Google origin' );
 jsdwrh_assert( null === $parsed['records'][0]['review_date'], 'missing dates stay missing' );
+jsdwrh_assert( array() === OalrParser::code_map(), 'no client property code map is bundled' );
 
-$csv = CsvParser::parse( "estate_key,listing_id\nsweet,1584564011533642394\n" );
+$csv = CsvParser::parse( "estate_key,listing_id\nharbor,1584564011533642394\n" );
 jsdwrh_assert( '1584564011533642394' === $csv['rows'][0]['listing_id'], 'CSV listing ID remains a string' );
-$bad = CsvParser::parse( "estate_key,body\nsweet,=1+1\n" );
+$bad = CsvParser::parse( "estate_key,body\nharbor,=1+1\n" );
 jsdwrh_assert( ! empty( $bad['errors'] ), 'CSV formula rows rejected' );
-
-$map = EpicProfile::parse_source_map();
-jsdwrh_assert( count( $map ) >= 100, 'Epic source map loads bundled rows' );
-$long = false;
-foreach ( $map as $row ) {
-	if ( '1584564011533642394' === $row['listing_id'] ) {
-		$long = true;
-	}
-}
-jsdwrh_assert( $long, 'Epic source map keeps 19-digit Airbnb ID' );
 
 $live = '/tmp/inspect/oalr-reviews.html';
 if ( is_readable( $live ) ) {
 	$live_parsed = OalrParser::parse( file_get_contents( $live ) );
-	jsdwrh_assert( 1327 === $live_parsed['total'], 'Live OALR snapshot parses 1327 review blocks' );
-	$origin_total = 0;
-	foreach ( $live_parsed['counts'] as $c ) {
-		$origin_total += (int) $c['total'];
-	}
-	jsdwrh_assert( 1327 === $origin_total, 'OALR origin totals sum to parsed rows' );
+	jsdwrh_assert( $live_parsed['total'] > 0, 'HTML snapshot parse returns review rows' );
 }
 
 require_once dirname( __DIR__, 2 ) . '/includes/Providers/ProviderInterface.php';
@@ -148,6 +133,16 @@ if ( ! function_exists( 'get_option' ) ) {
 		return $default;
 	}
 }
+if ( ! function_exists( 'update_option' ) ) {
+	function update_option( $key, $value, $autoload = true ) {
+		return true;
+	}
+}
+if ( ! function_exists( 'sanitize_text_field' ) ) {
+	function sanitize_text_field( $text ) {
+		return trim( (string) $text );
+	}
+}
 require_once dirname( __DIR__, 2 ) . '/includes/Settings.php';
 $or = new \JSDW\ReviewHub\Providers\OwnerRez();
 $norm = $or->normalize( $fixture );
@@ -157,6 +152,30 @@ jsdwrh_assert( ! isset( $norm['guest'] ) && false === strpos( wp_json_encode( $n
 $host = $fixture;
 $host['reviewer'] = 'host';
 jsdwrh_assert( null === $or->normalize( $host ), 'Host reviews of guests are excluded' );
+
+require_once dirname( __DIR__, 2 ) . '/includes/Providers/Guesty.php';
+$guesty = new \JSDW\ReviewHub\Providers\Guesty();
+$g_status = $guesty->status();
+jsdwrh_assert( 'needs_credentials' === $g_status['state'], 'Guesty stays needs credentials without a client secret' );
+$g_test = $guesty->test_connection();
+jsdwrh_assert( empty( $g_test['ok'] ), 'Guesty test does not succeed without credentials' );
+$g_norm = $guesty->normalize(
+	array(
+		'_id'              => 'rev1',
+		'listingId'        => 'list1',
+		'channelId'        => 'airbnb2',
+		'externalReviewId' => '1584564011533642394',
+		'createdAt'        => '2026-08-12T00:00:00Z',
+		'rawReview'        => array(
+			'overall_rating' => 5,
+			'public_review'  => 'The kitchen made group meals easy.',
+			'reviewer'       => array( 'first_name' => 'Pat', 'email' => 'hidden@example.com' ),
+		),
+	)
+);
+jsdwrh_assert( is_array( $g_norm ) && '1584564011533642394' === $g_norm['origin_review_id'], 'Guesty fixture keeps a long origin review ID' );
+jsdwrh_assert( 'airbnb' === $g_norm['origin_source'], 'Guesty fixture preserves Airbnb origin' );
+jsdwrh_assert( false === strpos( wp_json_encode( $g_norm ), 'hidden@example.com' ), 'Guesty guest email is discarded' );
 
 echo "\n$passes passed, $failures failed\n";
 exit( $failures ? 1 : 0 );

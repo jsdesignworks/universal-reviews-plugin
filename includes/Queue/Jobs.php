@@ -12,6 +12,7 @@ use JSDW\ReviewHub\Dedupe\Engine;
 use JSDW\ReviewHub\Import\Ingest;
 use JSDW\ReviewHub\Persistence\Repository;
 use JSDW\ReviewHub\Providers\GoogleBusiness;
+use JSDW\ReviewHub\Providers\Guesty;
 use JSDW\ReviewHub\Providers\OwnerRez;
 use JSDW\ReviewHub\Schema;
 use JSDW\ReviewHub\Settings;
@@ -86,6 +87,69 @@ class Jobs {
 			Scheduler::enqueue( 'jsdwrh_dedupe' );
 		} finally {
 			Lease::release( 'ownerrez_sync', $token );
+		}
+	}
+
+	/**
+	 * Guesty sync. Requires confirmed mappings and credentials.
+	 *
+	 * @param array $args Args.
+	 */
+	public static function sync_guesty( $args = array() ) {
+		if ( Settings::get( 'clone_block_sync' ) ) {
+			return;
+		}
+		$token = Lease::acquire( 'guesty_sync', 300 );
+		if ( ! $token ) {
+			return;
+		}
+
+		$run_id = self::start_run( 'guesty', 'incremental' );
+		try {
+			$provider = new Guesty();
+			$status   = $provider->status();
+			if ( in_array( $status['state'], array( 'needs_credentials', 'needs_mapping', 'failed' ), true ) ) {
+				self::finish_run( $run_id, 'blocked', $status['message'] );
+				return;
+			}
+			$test = $provider->test_connection();
+			if ( empty( $test['ok'] ) ) {
+				self::finish_run( $run_id, 'failed', $test['message'] );
+				return;
+			}
+
+			$allow = array_values( array_filter( array_map( 'strval', (array) Settings::get( 'guesty_allowlist', array() ) ) ) );
+			if ( ! $allow ) {
+				self::finish_run( $run_id, 'blocked', 'No confirmed Guesty listing mappings.' );
+				return;
+			}
+
+			$processed = 0;
+			foreach ( $allow as $listing_id ) {
+				$skip = 0;
+				do {
+					$page = $provider->fetch_page( array( 'listing_id' => $listing_id, 'skip' => $skip ) );
+					if ( empty( $page['ok'] ) ) {
+						self::finish_run( $run_id, 'failed', $page['message'], $processed );
+						return;
+					}
+					foreach ( $page['items'] as $item ) {
+						$estate = self::estate_for_listing( 'guesty', $item['listing_id'] );
+						if ( ! $estate ) {
+							continue;
+						}
+						$item['estate_id'] = (int) $estate['id'];
+						$item['run_id']    = $run_id;
+						Ingest::ingest( $item );
+						++$processed;
+					}
+					$skip += 100;
+				} while ( ! empty( $page['more'] ) && $skip < 5000 );
+			}
+			self::finish_run( $run_id, 'successful', '', $processed );
+			Scheduler::enqueue( 'jsdwrh_dedupe' );
+		} finally {
+			Lease::release( 'guesty_sync', $token );
 		}
 	}
 
@@ -221,6 +285,33 @@ class Jobs {
 	private static function estate_for_ownerrez( $property_id ) {
 		foreach ( Repository::estates( true ) as $estate ) {
 			if ( (string) $estate['ownerrez_property_id'] === (string) $property_id ) {
+				return $estate;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Find a confirmed estate mapped to a provider listing.
+	 *
+	 * @param string $provider   Provider.
+	 * @param string $listing_id Listing ID.
+	 * @return array|null
+	 */
+	private static function estate_for_listing( $provider, $listing_id ) {
+		global $wpdb;
+		$estate_id = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT estate_id FROM ' . Schema::table( 'listings' ) . ' WHERE provider = %s AND listing_id = %s AND estate_id > 0 ORDER BY id ASC LIMIT 1',
+				$provider,
+				(string) $listing_id
+			)
+		);
+		if ( ! $estate_id ) {
+			return null;
+		}
+		foreach ( Repository::estates( true ) as $estate ) {
+			if ( (int) $estate['id'] === $estate_id && in_array( $estate['mapping_status'], array( 'confirmed', 'active' ), true ) ) {
 				return $estate;
 			}
 		}

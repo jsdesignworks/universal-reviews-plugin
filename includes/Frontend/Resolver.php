@@ -108,20 +108,7 @@ class Resolver {
 		if ( null !== $cached ) {
 			return $cached;
 		}
-		$page_id = (int) Settings::get( 'testimonials_page_id', 0 );
-		if ( $page_id ) {
-			$url = get_permalink( $page_id );
-			if ( $url ) {
-				$cached = $url;
-				return $cached;
-			}
-		}
-		$page = get_page_by_path( 'reviews' );
-		if ( $page ) {
-			$cached = get_permalink( $page );
-			return $cached;
-		}
-		$cached = home_url( Settings::get( 'testimonials_path', '/reviews/' ) );
+		$cached = Discovery::testimonials_url();
 		return $cached;
 	}
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * OALR archive import provider. Remote fetch stays off until markup is inspected and authorized.
+ * Authorized HTML archive import. Remote fetch stays off.
  *
  * @package JSDW_ReviewHub
  */
@@ -12,22 +12,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * OALR archive adapter.
+ * HTML archive adapter.
  */
-class OalrArchive implements ProviderInterface {
+class HtmlArchive implements ProviderInterface {
 
 	/**
 	 * {@inheritdoc}
 	 */
 	public function slug() {
-		return 'oalr';
+		return 'html_archive';
 	}
 
 	/**
 	 * {@inheritdoc}
 	 */
 	public function label() {
-		return 'Original OALR website reviews';
+		return 'Authorized HTML archive';
 	}
 
 	/**
@@ -50,7 +50,7 @@ class OalrArchive implements ProviderInterface {
 		return array(
 			'state'   => 'import_only',
 			'label'   => 'Import only',
-			'message' => 'Use an authorized HTML snapshot. Remote collection is disabled by default. Unlabeled origins stay unknown. Nothing is auto-published.',
+			'message' => 'Upload an authorized HTML snapshot. Remote collection is disabled. Unlabeled origins stay unknown. Nothing is auto-published.',
 		);
 	}
 
@@ -59,9 +59,9 @@ class OalrArchive implements ProviderInterface {
 	 */
 	public function test_connection() {
 		return array(
-			'ok'      => true,
+			'ok'      => false,
 			'state'   => 'import_only',
-			'message' => 'OALR archive import uses a local snapshot. No remote request is made from this test.',
+			'message' => 'HTML archive import uses a local snapshot. No remote request is made, and this is not a live connection.',
 		);
 	}
 }

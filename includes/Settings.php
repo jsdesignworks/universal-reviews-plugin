@@ -19,17 +19,18 @@ class Settings {
 	const OPTION = 'jsdwrh_settings';
 
 	/**
-	 * Default settings. Epic data is not hardcoded into core behavior.
+	 * Default settings. No client properties, domains, or review URLs.
 	 *
 	 * @return array
 	 */
 	public static function defaults() {
 		return array(
 			'profile'                 => 'generic',
-			'property_post_type'      => 'property',
+			'property_post_type'      => '',
 			'ownerrez_meta_key'       => 'ownerrez_property_id',
+			'guesty_meta_key'         => '',
 			'testimonials_page_id'    => 0,
-			'testimonials_path'       => '/reviews/',
+			'testimonials_path'       => '',
 			'homepage_limit'          => 10,
 			'property_limit'          => 10,
 			'directory_per_page'      => 6,
@@ -49,9 +50,10 @@ class Settings {
 			'editorial_pins'          => array(),
 			'full_house_on_units'     => 0,
 			'demo_mode'               => 0,
-			'allowed_outbound_hosts'  => array( 'api.ownerrez.com', 'mybusiness.googleapis.com', 'oauth2.googleapis.com', 'accounts.google.com' ),
+			'allowed_outbound_hosts'  => array( 'api.ownerrez.com', 'open-api.guesty.com', 'mybusiness.googleapis.com', 'oauth2.googleapis.com', 'accounts.google.com' ),
 			'ownerrez_account_label'  => '',
 			'ownerrez_allowlist'      => array(),
+			'guesty_allowlist'        => array(),
 			'google_location_ids'     => array(),
 			'google_place_id'         => '',
 			'google_profile_url'      => '',
@@ -69,7 +71,16 @@ class Settings {
 		if ( ! is_array( $stored ) ) {
 			$stored = array();
 		}
-		return array_merge( self::defaults(), $stored );
+		$merged = array_merge( self::defaults(), $stored );
+		$merged['allowed_outbound_hosts'] = array_values(
+			array_unique(
+				array_merge(
+					self::defaults()['allowed_outbound_hosts'],
+					(array) ( $stored['allowed_outbound_hosts'] ?? array() )
+				)
+			)
+		);
+		return $merged;
 	}
 
 	/**

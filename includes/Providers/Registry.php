@@ -23,11 +23,12 @@ class Registry {
 	 */
 	public static function adapters() {
 		return array(
-			'ownerrez' => new OwnerRez(),
-			'google'   => new GoogleBusiness(),
-			'direct'   => new Direct(),
-			'oalr'     => new OalrArchive(),
-			'csv'      => new CsvImport(),
+			'ownerrez'      => new OwnerRez(),
+			'guesty'        => new Guesty(),
+			'google'        => new GoogleBusiness(),
+			'direct'        => new Direct(),
+			'html_archive'  => new HtmlArchive(),
+			'csv'           => new CsvImport(),
 		);
 	}
 
@@ -39,12 +40,13 @@ class Registry {
 	public static function catalog() {
 		$core = array(
 			'ownerrez'     => array( 'label' => 'OwnerRez', 'mode' => 'api', 'default' => 'needs_credentials' ),
-			'airbnb'       => array( 'label' => 'Airbnb', 'mode' => 'via_ownerrez', 'default' => 'needs_mapping' ),
-			'vrbo'         => array( 'label' => 'Vrbo', 'mode' => 'via_ownerrez', 'default' => 'needs_mapping' ),
+			'guesty'       => array( 'label' => 'Guesty', 'mode' => 'api', 'default' => 'needs_credentials' ),
+			'airbnb'       => array( 'label' => 'Airbnb', 'mode' => 'via_channel_manager', 'default' => 'needs_mapping' ),
+			'vrbo'         => array( 'label' => 'Vrbo', 'mode' => 'via_channel_manager', 'default' => 'needs_mapping' ),
 			'google'       => array( 'label' => 'Google Business Profile', 'mode' => 'oauth', 'default' => 'needs_credentials' ),
 			'google_travel'=> array( 'label' => 'Google Travel', 'mode' => 'discovery', 'default' => 'link_only' ),
 			'direct'       => array( 'label' => 'Direct bookings', 'mode' => 'form', 'default' => 'configured' ),
-			'oalr'         => array( 'label' => 'Original OALR website reviews', 'mode' => 'archive', 'default' => 'import_only' ),
+			'html_archive' => array( 'label' => 'Authorized HTML archive', 'mode' => 'archive', 'default' => 'import_only' ),
 			'expedia'      => array( 'label' => 'Expedia', 'mode' => 'discovery', 'default' => 'disabled' ),
 			'hotels'       => array( 'label' => 'Hotels.com', 'mode' => 'discovery', 'default' => 'disabled' ),
 			'trustindex'   => array( 'label' => 'Trustindex', 'mode' => 'discovery', 'default' => 'disabled' ),

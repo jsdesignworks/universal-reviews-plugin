@@ -400,6 +400,8 @@ class Repository {
 			'swimply'    => 'Swimply',
 			'facebook'   => 'Facebook',
 			'unknown'    => 'Unknown',
+			'guesty'     => 'Guesty',
+			'html_archive' => 'Archive',
 			'oalr'       => 'Archive',
 		);
 		$key = strtolower( (string) $source );

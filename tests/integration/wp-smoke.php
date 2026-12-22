@@ -42,7 +42,12 @@ $check( '' === $unknown, 'unknown property fails closed' );
 $home = do_shortcode( '[jsdw_reviews layout="carousel" scope="portfolio" limit="10"]' );
 $check( false !== strpos( $home, 'jsdwrh-portfolio' ), 'homepage shortcode renders portfolio rail' );
 $check( false === strpos( $home, 'data-jsdwrh-view' ), 'homepage does not open a property dialog' );
-$check( false !== strpos( $home, '/reviews/' ), 'homepage Read more stays on the current host reviews URL' );
+$testimonials = \JSDW\ReviewHub\Frontend\Discovery::testimonials_url();
+if ( $testimonials ) {
+	$check( false !== strpos( $testimonials, home_url() ) || 0 === strpos( $testimonials, '/' ), 'testimonials URL stays on the current site' );
+} else {
+	$check( false === strpos( $home, 'Read more' ) || false === strpos( $home, 'href=""' ), 'homepage does not invent a review-page URL when no testimonials page exists' );
+}
 
 $request = new WP_REST_Request( 'GET', '/jsdwrh/v1/reviews' );
 $request->set_param( 'limit', 3 );
@@ -59,6 +64,10 @@ $check( 404 === $detail->get_status(), 'unpublished or missing review fails clos
 
 $status = \JSDW\ReviewHub\Providers\Registry::status_for( 'ownerrez' );
 $check( 'needs_credentials' === $status['state'], 'OwnerRez stays needs credentials without a token' );
+$guesty = \JSDW\ReviewHub\Providers\Registry::status_for( 'guesty' );
+$check( 'needs_credentials' === $guesty['state'], 'Guesty stays needs credentials without a client secret' );
+$check( isset( \JSDW\ReviewHub\Providers\Registry::adapters()['guesty'] ), 'Guesty adapter is registered' );
+$check( isset( \JSDW\ReviewHub\Providers\Registry::adapters()['ownerrez'] ), 'OwnerRez adapter is registered' );
 
 echo "\n$pass passed, $fail failed\n";
 exit( $fail ? 1 : 0 );

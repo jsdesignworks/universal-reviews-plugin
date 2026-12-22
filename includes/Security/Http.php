@@ -75,6 +75,64 @@ class Http {
 	}
 
 	/**
+	 * POST an approved URL. Redirects are not followed.
+	 *
+	 * @param string $url     URL.
+	 * @param array  $headers Headers.
+	 * @param string $body    Body.
+	 * @param array  $args    Extra args.
+	 * @return array{code:int,body:string,headers:array,error:string}
+	 */
+	public static function post( $url, array $headers, $body, array $args = array() ) {
+		$check = self::validate_url( $url );
+		if ( is_wp_error( $check ) ) {
+			return array(
+				'code'    => 0,
+				'body'    => '',
+				'headers' => array(),
+				'error'   => $check->get_error_message(),
+			);
+		}
+
+		$response = wp_remote_post(
+			$url,
+			array(
+				'timeout'     => isset( $args['timeout'] ) ? (int) $args['timeout'] : 20,
+				'redirection' => 0,
+				'headers'     => $headers,
+				'body'        => $body,
+				'user-agent'  => 'JSDW-Review-Hub/' . JSDWRH_VERSION . '; WordPress',
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return array(
+				'code'    => 0,
+				'body'    => '',
+				'headers' => array(),
+				'error'   => $response->get_error_message(),
+			);
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		if ( $code >= 300 && $code < 400 ) {
+			return array(
+				'code'    => $code,
+				'body'    => '',
+				'headers' => array(),
+				'error'   => 'Redirect blocked to protect credentials.',
+			);
+		}
+
+		return array(
+			'code'    => $code,
+			'body'    => (string) wp_remote_retrieve_body( $response ),
+			'headers' => wp_remote_retrieve_headers( $response )->getAll(),
+			'error'   => '',
+		);
+	}
+
+	/**
 	 * Validate outbound URL.
 	 *
 	 * @param string $url URL.

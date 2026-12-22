@@ -50,13 +50,13 @@ class Commands {
 	}
 
 	/**
-	 * Load the Epic preview profile.
+	 * Preview mappings from properties discovered on this site.
 	 *
 	 * @when after_wp_load
 	 */
-	public function load_epic() {
-		$preview = Wizard::load_epic_preview();
-		\WP_CLI::success( 'Loaded Epic preview with ' . count( $preview['sources'] ) . ' source rows. Mappings remain unconfirmed.' );
+	public function preview_discovered() {
+		$preview = Wizard::preview_discovered_properties();
+		\WP_CLI::success( 'Created ' . count( $preview['estates'] ) . ' preview mappings. Mappings remain unconfirmed.' );
 	}
 
 	/**
@@ -80,7 +80,15 @@ class Commands {
 			\WP_CLI::log( 'Dry run: ' . $status['message'] );
 			return;
 		}
-		Scheduler::enqueue( 'ownerrez' === $provider ? 'jsdwrh_sync_ownerrez' : 'jsdwrh_sync_other' );
+		$hook = 'jsdwrh_sync_other';
+		if ( 'ownerrez' === $provider ) {
+			$hook = 'jsdwrh_sync_ownerrez';
+		} elseif ( 'guesty' === $provider ) {
+			$hook = 'jsdwrh_sync_guesty';
+		} elseif ( 'google' === $provider ) {
+			$hook = 'jsdwrh_sync_google';
+		}
+		Scheduler::enqueue( $hook );
 		\WP_CLI::success( 'Sync enqueued.' );
 	}
 
@@ -95,7 +103,7 @@ class Commands {
 	}
 
 	/**
-	 * Parse an OALR snapshot without importing.
+	 * Parse an HTML archive snapshot without importing.
 	 *
 	 * ## OPTIONS
 	 *
@@ -105,7 +113,7 @@ class Commands {
 	 * @param array $args Args.
 	 * @param array $assoc Assoc.
 	 */
-	public function oalr_preview( $args, $assoc ) {
+	public function html_preview( $args, $assoc ) {
 		$html = file_get_contents( $assoc['file'] );
 		$parsed = OalrParser::parse( $html );
 		\WP_CLI::log( wp_json_encode( array( 'total' => $parsed['total'], 'counts' => $parsed['counts'], 'rejected' => count( $parsed['rejected'] ) ) ) );

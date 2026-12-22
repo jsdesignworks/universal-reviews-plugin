@@ -50,6 +50,12 @@ $options = array(
 	'jsdwrh_clone_fingerprint',
 	'jsdwrh_diagnostics',
 	'jsdwrh_setup_status',
+	'jsdwrh_ownerrez_secret',
+	'jsdwrh_ownerrez_last_test',
+	'jsdwrh_guesty_secret',
+	'jsdwrh_guesty_token',
+	'jsdwrh_guesty_last_test',
+	'jsdwrh_google_oauth',
 );
 
 foreach ( $options as $option ) {

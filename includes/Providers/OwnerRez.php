@@ -118,7 +118,31 @@ class OwnerRez implements ProviderInterface {
 			);
 		}
 
+		$last = get_option( 'jsdwrh_ownerrez_last_test', array() );
+		if ( is_array( $last ) && isset( $last['ok'] ) && empty( $last['ok'] ) ) {
+			return array(
+				'state'   => 'failed',
+				'label'   => 'Failed',
+				'message' => isset( $last['message'] ) ? (string) $last['message'] : 'The last OwnerRez connection test failed.',
+			);
+		}
+
 		$allow = (array) Settings::get( 'ownerrez_allowlist', array() );
+		if ( is_array( $last ) && ! empty( $last['ok'] ) ) {
+			if ( ! $allow ) {
+				return array(
+					'state'   => 'needs_mapping',
+					'label'   => 'Needs mapping',
+					'message' => 'OwnerRez responded to a read-only test, but the property allowlist is empty. Confirm mappings before any review fetch.',
+				);
+			}
+			return array(
+				'state'   => 'connected',
+				'label'   => 'Connected',
+				'message' => 'OwnerRez responded to the last read-only identity check.',
+			);
+		}
+
 		if ( ! $allow ) {
 			return array(
 				'state'   => 'needs_mapping',
@@ -139,35 +163,45 @@ class OwnerRez implements ProviderInterface {
 	 */
 	public function test_connection() {
 		$creds = self::detect_credentials();
-		if ( empty( $creds['token'] ) || empty( $creds['email'] ) && empty( $creds['oauth'] ) ) {
-			if ( empty( $creds['token'] ) ) {
-				return array(
-					'ok'      => false,
-					'state'   => 'needs_credentials',
-					'message' => 'No usable OwnerRez token is available to Review Hub.',
-				);
-			}
+		if ( empty( $creds['token'] ) ) {
+			$result = array(
+				'ok'      => false,
+				'state'   => 'needs_credentials',
+				'message' => 'No usable OwnerRez token is available to Review Hub.',
+			);
+			update_option( 'jsdwrh_ownerrez_last_test', $result, false );
+			return $result;
 		}
 
 		$result = $this->request( '/v2/users/me' );
 		if ( 401 === $result['code'] ) {
-			return array( 'ok' => false, 'state' => 'failed', 'message' => 'OwnerRez returned 401. Check the email and token.' );
+			$out = array( 'ok' => false, 'state' => 'failed', 'message' => 'OwnerRez returned 401. Check the email and token.' );
+			update_option( 'jsdwrh_ownerrez_last_test', $out, false );
+			return $out;
 		}
 		if ( 402 === $result['code'] ) {
-			return array( 'ok' => false, 'state' => 'failed', 'message' => 'OwnerRez returned 402. Reviews need the WordPress Plugin + Integrated Websites premium, or a self-use OAuth app with Grant Access To Me.' );
+			$out = array( 'ok' => false, 'state' => 'failed', 'message' => 'OwnerRez returned 402. Reviews need the WordPress Plugin + Integrated Websites premium, or a self-use OAuth app with Grant Access To Me.' );
+			update_option( 'jsdwrh_ownerrez_last_test', $out, false );
+			return $out;
 		}
 		if ( 403 === $result['code'] ) {
-			return array( 'ok' => false, 'state' => 'failed', 'message' => 'OwnerRez returned 403. The credential is not allowed to read this account.' );
+			$out = array( 'ok' => false, 'state' => 'failed', 'message' => 'OwnerRez returned 403. The credential is not allowed to read this account.' );
+			update_option( 'jsdwrh_ownerrez_last_test', $out, false );
+			return $out;
 		}
 		if ( 200 !== $result['code'] ) {
-			return array( 'ok' => false, 'state' => 'failed', 'message' => $result['error'] ? $result['error'] : 'OwnerRez test failed with HTTP ' . $result['code'] . '.' );
+			$out = array( 'ok' => false, 'state' => 'failed', 'message' => $result['error'] ? $result['error'] : 'OwnerRez test failed with HTTP ' . $result['code'] . '.' );
+			update_option( 'jsdwrh_ownerrez_last_test', $out, false );
+			return $out;
 		}
 
-		return array(
+		$out = array(
 			'ok'      => true,
 			'state'   => 'connected',
 			'message' => 'OwnerRez account responded to a read-only identity check.',
 		);
+		update_option( 'jsdwrh_ownerrez_last_test', $out, false );
+		return $out;
 	}
 
 	/**

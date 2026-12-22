@@ -26,6 +26,7 @@ class Scheduler {
 	 */
 	public static function hooks() {
 		add_action( 'jsdwrh_sync_ownerrez', array( Jobs::class, 'sync_ownerrez' ), 10, 1 );
+		add_action( 'jsdwrh_sync_guesty', array( Jobs::class, 'sync_guesty' ), 10, 1 );
 		add_action( 'jsdwrh_sync_google', array( Jobs::class, 'sync_google' ), 10, 1 );
 		add_action( 'jsdwrh_sync_other', array( Jobs::class, 'sync_other' ), 10, 1 );
 		add_action( 'jsdwrh_dedupe', array( Jobs::class, 'dedupe' ) );
@@ -56,6 +57,7 @@ class Scheduler {
 		$minute  = (int) Settings::get( 'sync_minute', 0 );
 
 		self::ensure_recurring( 'jsdwrh_sync_ownerrez', Clock::next_weekly_utc( $weekday, $hour, $minute ), WEEK_IN_SECONDS );
+		self::ensure_recurring( 'jsdwrh_sync_guesty', Clock::next_weekly_utc( $weekday, $hour, $minute + 5 ), WEEK_IN_SECONDS );
 		self::ensure_recurring( 'jsdwrh_sync_google', Clock::next_weekly_utc( $weekday, $hour, $minute + (int) Settings::get( 'google_minute_offset', 15 ) ), WEEK_IN_SECONDS );
 		self::ensure_recurring( 'jsdwrh_sync_other', Clock::next_weekly_utc( $weekday, $hour, $minute + (int) Settings::get( 'other_minute_offset', 30 ) ), WEEK_IN_SECONDS );
 		self::ensure_recurring( 'jsdwrh_health', time() + HOUR_IN_SECONDS, DAY_IN_SECONDS );
@@ -113,7 +115,7 @@ class Scheduler {
 		if ( ! function_exists( 'as_next_scheduled_action' ) ) {
 			return $out;
 		}
-		foreach ( array( 'jsdwrh_sync_ownerrez', 'jsdwrh_sync_google', 'jsdwrh_sync_other', 'jsdwrh_health', 'jsdwrh_reconcile' ) as $hook ) {
+		foreach ( array( 'jsdwrh_sync_ownerrez', 'jsdwrh_sync_guesty', 'jsdwrh_sync_google', 'jsdwrh_sync_other', 'jsdwrh_health', 'jsdwrh_reconcile' ) as $hook ) {
 			$next = as_next_scheduled_action( $hook, array(), self::GROUP );
 			$out[ $hook ] = $next ? gmdate( 'Y-m-d H:i:s', (int) $next ) : '';
 		}

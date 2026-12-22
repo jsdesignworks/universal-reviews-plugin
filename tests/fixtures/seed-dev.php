@@ -15,7 +15,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 function jsdwrh_seed_dev_fixtures() {
 	$estates = \JSDW\ReviewHub\Persistence\Repository::estates( true );
 	if ( ! $estates ) {
-		\JSDW\ReviewHub\Mapping\Wizard::load_epic_preview();
+		\JSDW\ReviewHub\Persistence\Repository::upsert_estate(
+			array(
+				'estate_key'     => 'harbor-house',
+				'display_name'   => 'Harbor House',
+				'public_slug'    => 'harbor-house',
+				'mapping_status' => 'confirmed',
+			)
+		);
+		\JSDW\ReviewHub\Persistence\Repository::upsert_estate(
+			array(
+				'estate_key'     => 'garden-cottage',
+				'display_name'   => 'Garden Cottage',
+				'public_slug'    => 'garden-cottage',
+				'mapping_status' => 'confirmed',
+			)
+		);
 		$estates = \JSDW\ReviewHub\Persistence\Repository::estates( true );
 	}
 
