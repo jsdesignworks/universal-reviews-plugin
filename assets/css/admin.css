@@ -3,5 +3,10 @@
 .jsdwrh-admin .jsdwrh-wizard-steps li{background:#f1f2f3;border-radius:999px;padding:6px 10px}
 .jsdwrh-admin .jsdwrh-wizard-steps li[aria-current=step]{background:#132B47;color:#fff}
 .jsdwrh-admin .jsdwrh-wizard-nav{display:flex;flex-wrap:wrap;gap:8px}
+.jsdwrh-admin .jsdwrh-table-wrap{overflow-x:auto}
+.jsdwrh-admin .jsdwrh-pair{border:1px solid #dfe5ed;padding:12px;margin:12px 0}
+.jsdwrh-admin .jsdwrh-pair-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.jsdwrh-admin :focus{outline:2px solid #132B47;outline-offset:2px}
+@media (max-width:782px){.jsdwrh-admin .jsdwrh-pair-cols{grid-template-columns:1fr}}
 .jsdwrh-admin label{font-weight:600}
 .jsdwrh-admin input[type=text],.jsdwrh-admin input[type=email],.jsdwrh-admin input[type=password],.jsdwrh-admin input[type=number],.jsdwrh-admin select{min-height:36px}

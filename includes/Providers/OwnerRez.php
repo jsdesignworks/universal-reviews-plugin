@@ -52,6 +52,26 @@ class OwnerRez implements ProviderInterface {
 	}
 
 	/**
+	 * Stable OwnerRez account namespace for review identity.
+	 * Display labels are not part of the identity key.
+	 *
+	 * @return string
+	 */
+	public static function account_key() {
+		return 'ownerrez';
+	}
+
+	/**
+	 * Canonical OwnerRez listing ID. Only a documented ORP prefix is removed.
+	 *
+	 * @param mixed $value Raw ID.
+	 * @return string
+	 */
+	public static function canonical_listing_id( $value ) {
+		return IDs::ownerrez_numeric( $value );
+	}
+
+	/**
 	 * Detect credentials without exposing secrets.
 	 *
 	 * @return array
@@ -344,8 +364,8 @@ class OwnerRez implements ProviderInterface {
 
 		return array(
 			'provider'              => 'ownerrez',
-			'account_key'           => Settings::get( 'ownerrez_account_label', 'ownerrez' ),
-			'listing_id'            => IDs::str( $item['property_id'] ?? '' ),
+			'account_key'           => self::account_key(),
+			'listing_id'            => self::canonical_listing_id( $item['property_id'] ?? '' ),
 			'external_review_id'    => IDs::str( $item['id'] ?? '' ),
 			'origin_review_id'      => IDs::str( $item['listing_site_id'] ?? '' ),
 			'transport_id'          => IDs::str( $item['id'] ?? '' ),

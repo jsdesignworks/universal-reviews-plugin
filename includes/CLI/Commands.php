@@ -149,6 +149,79 @@ class Commands {
 	 */
 	public function rollback( $args, $assoc ) {
 		BatchRunner::rollback( (int) $assoc['batch'] );
-		\WP_CLI::success( 'Batch marked rolled back. Previous occurrences and admin edits are preserved.' );
+		\WP_CLI::success( 'Batch rollback finished. CSV batches remove only unchanged reviews created by that batch.' );
+	}
+
+	/**
+	 * Preview a CSV or JSON review file without writing canonical reviews.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --file=<file>
+	 * : CSV or JSON path.
+	 *
+	 * [--provider=<provider>]
+	 * : Source slug.
+	 *
+	 * [--account=<account>]
+	 * : Account namespace.
+	 *
+	 * @param array $args Args.
+	 * @param array $assoc Assoc.
+	 */
+	public function csv_preview( $args, $assoc ) {
+		$result = \JSDW\ReviewHub\Import\CsvImport::create_preview_from_path(
+			$assoc['file'],
+			array(
+				'provider' => isset( $assoc['provider'] ) ? $assoc['provider'] : '',
+				'account'  => isset( $assoc['account'] ) ? $assoc['account'] : '',
+			)
+		);
+		if ( empty( $result['ok'] ) ) {
+			\WP_CLI::error( $result['message'] );
+		}
+		$preview = \JSDW\ReviewHub\Import\CsvImport::preview( (int) $result['preview_id'] );
+		\WP_CLI::log( wp_json_encode( array( 'preview_id' => (int) $result['preview_id'], 'digest' => $preview['file_digest'], 'totals' => json_decode( (string) $preview['totals'], true ) ) ) );
+	}
+
+	/**
+	 * Import validated rows from a confirmed CSV preview.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --preview=<id>
+	 * : Preview ID.
+	 *
+	 * [--ack-held]
+	 * : Acknowledge held rows.
+	 *
+	 * @param array $args Args.
+	 * @param array $assoc Assoc.
+	 */
+	public function csv_import( $args, $assoc ) {
+		$result = \JSDW\ReviewHub\Import\CsvImport::confirm( (int) $assoc['preview'], ! empty( $assoc['ack-held'] ) );
+		if ( empty( $result['batch_id'] ) ) {
+			\WP_CLI::error( $result['message'] );
+		}
+		$batch_id = (int) $result['batch_id'];
+		do {
+			$chunk = \JSDW\ReviewHub\Import\CsvImport::process_chunk( $batch_id );
+		} while ( empty( $chunk['done'] ) && ! empty( $chunk['ok'] ) );
+		\WP_CLI::success( 'CSV batch ' . $batch_id . ' finished chunk processing.' );
+	}
+
+	/**
+	 * Preview rollback impact for a CSV batch.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --batch=<id>
+	 * : Batch ID.
+	 *
+	 * @param array $args Args.
+	 * @param array $assoc Assoc.
+	 */
+	public function csv_rollback_preview( $args, $assoc ) {
+		\WP_CLI::log( wp_json_encode( \JSDW\ReviewHub\Import\CsvImport::rollback_preview( (int) $assoc['batch'] ) ) );
 	}
 }

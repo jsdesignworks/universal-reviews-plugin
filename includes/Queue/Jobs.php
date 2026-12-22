@@ -197,6 +197,7 @@ class Jobs {
 		$table = Schema::table( 'reviews' );
 		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET published = 0, eligible = 0 WHERE expires_at IS NOT NULL AND expires_at <= %s", Clock::utc_now() ) );
 		Builder::rebuild_all();
+		\JSDW\ReviewHub\Import\CsvImport::cleanup();
 	}
 
 	/**
@@ -216,7 +217,26 @@ class Jobs {
 		if ( ! $batch_id ) {
 			return;
 		}
+		global $wpdb;
+		$batch = $wpdb->get_row( $wpdb->prepare( 'SELECT batch_type FROM ' . Schema::table( 'batches' ) . ' WHERE id = %d', $batch_id ), ARRAY_A );
+		if ( $batch && 'csv' === $batch['batch_type'] ) {
+			self::csv_import( array( 'batch_id' => $batch_id ) );
+			return;
+		}
 		\JSDW\ReviewHub\Import\BatchRunner::run( $batch_id );
+	}
+
+	/**
+	 * CSV import chunk worker.
+	 *
+	 * @param array|int $args Args or batch ID.
+	 */
+	public static function csv_import( $args = array() ) {
+		$batch_id = is_array( $args ) ? (int) ( $args['batch_id'] ?? 0 ) : (int) $args;
+		if ( $batch_id < 1 ) {
+			return;
+		}
+		\JSDW\ReviewHub\Import\CsvImport::process_chunk( $batch_id );
 	}
 
 	/**

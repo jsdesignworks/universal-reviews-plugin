@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Durable CSV and JSON review import with column mapping, property matching, held-row review, chunked commit, and owned batch rollback.
+- New imports stay pending moderation and unpublished.
+- Database schema 1.1.0 adds private preview, row, journal, and mapping preset tables.
+
 ## 1.0.0
 
 - Initial JSDW Review Hub release.

@@ -148,6 +148,151 @@ class Ingest {
 	}
 
 	/**
+	 * Insert a pending CSV occurrence without updating an existing review.
+	 *
+	 * @param array $record Record.
+	 * @return array{status:string,review_id:int,occurrence_id:int,reason:string}
+	 */
+	public static function insert_pending( array $record, array $journal = array() ) {
+		global $wpdb;
+
+		$provider    = sanitize_key( $record['provider'] ?? '' );
+		$account     = IDs::str( $record['account_key'] ?? '' );
+		$listing_id  = IDs::str( $record['listing_id'] ?? '' );
+		$external_id = IDs::str( $record['external_review_id'] ?? '' );
+		if ( '' === $provider || '' === $external_id ) {
+			return array( 'status' => 'failed', 'review_id' => 0, 'occurrence_id' => 0, 'reason' => 'missing identity' );
+		}
+
+		$occ_table = Schema::table( 'occurrences' );
+		$existing  = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM {$occ_table} WHERE provider = %s AND account_key = %s AND listing_id = %s AND external_review_id = %s",
+				$provider,
+				$account,
+				$listing_id,
+				$external_id
+			),
+			ARRAY_A
+		);
+		if ( $existing ) {
+			$review = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'reviews' ) . ' WHERE id = %d', (int) $existing['review_id'] ), ARRAY_A );
+			$same   = $review && Text::normalize_compare( $review['body'] ) === Text::normalize_compare( $record['body'] ?? '' ) && (int) $review['estate_id'] === (int) ( $record['estate_id'] ?? 0 );
+			return array(
+				'status'        => $same ? 'unchanged' : 'conflict',
+				'review_id'     => (int) $existing['review_id'],
+				'occurrence_id' => (int) $existing['id'],
+				'reason'        => $same ? 'identical occurrence already stored' : 'same identity with different content or destination',
+			);
+		}
+
+		$record['moderation']            = 'pending';
+		$record['publication_eligible']  = 0;
+		$fingerprint                     = Text::fingerprint(
+			array(
+				'estate'    => (string) (int) ( $record['estate_id'] ?? 0 ),
+				'unit'      => (string) (int) ( $record['unit_id'] ?? 0 ),
+				'source'    => $record['origin_source'] ?? '',
+				'author'    => $record['display_name'] ?? '',
+				'scale'     => (string) ( $record['rating_scale'] ?? 5 ),
+				'date'      => (string) ( $record['review_date'] ?? '' ),
+				'precision' => (string) ( $record['date_precision'] ?? 'unknown' ),
+				'text'      => (string) ( $record['body'] ?? '' ),
+			)
+		);
+
+		$wpdb->query( 'START TRANSACTION' );
+		$review_id = self::insert_review( $record, $fingerprint );
+		if ( $review_id < 1 ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'status' => 'failed', 'review_id' => 0, 'occurrence_id' => 0, 'reason' => 'review insert failed' );
+		}
+		$inserted = $wpdb->insert(
+			$occ_table,
+			array(
+				'review_id'            => $review_id,
+				'source_id'            => 0,
+				'estate_id'            => (int) ( $record['estate_id'] ?? 0 ),
+				'unit_id'              => (int) ( $record['unit_id'] ?? 0 ),
+				'provider'             => $provider,
+				'account_key'          => $account,
+				'listing_id'           => $listing_id,
+				'external_review_id'   => $external_id,
+				'origin_review_id'     => '',
+				'transport_id'         => $external_id,
+				'origin_source'        => sanitize_key( $record['origin_source'] ?? 'unknown' ),
+				'source_url'           => '',
+				'fingerprint'          => $fingerprint,
+				'version'              => '',
+				'source_updated_at'    => null,
+				'last_seen_run'        => 0,
+				'visibility'           => 'public',
+				'publication_eligible' => 0,
+				'tombstone'            => 0,
+				'created_at'           => Clock::utc_now(),
+				'updated_at'           => Clock::utc_now(),
+			)
+		);
+		if ( false === $inserted ) {
+			$wpdb->query( 'ROLLBACK' );
+			$again = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT * FROM {$occ_table} WHERE provider = %s AND account_key = %s AND listing_id = %s AND external_review_id = %s",
+					$provider,
+					$account,
+					$listing_id,
+					$external_id
+				),
+				ARRAY_A
+			);
+			if ( $again ) {
+				return array(
+					'status'        => 'unchanged',
+					'review_id'     => (int) $again['review_id'],
+					'occurrence_id' => (int) $again['id'],
+					'reason'        => 'identity claimed by another write',
+				);
+			}
+			return array( 'status' => 'failed', 'review_id' => 0, 'occurrence_id' => 0, 'reason' => 'occurrence insert failed' );
+		}
+		$occurrence_id = (int) $wpdb->insert_id;
+		if ( $journal ) {
+			$review = $wpdb->get_row(
+				$wpdb->prepare(
+					'SELECT moderation, published, eligible, updated_at FROM ' . Schema::table( 'reviews' ) . ' WHERE id = %d',
+					$review_id
+				),
+				ARRAY_A
+			);
+			$logged = $wpdb->insert(
+				Schema::table( 'csv_journal' ),
+				array(
+					'batch_id'       => (int) ( $journal['batch_id'] ?? 0 ),
+					'row_id'         => (int) ( $journal['row_id'] ?? 0 ),
+					'action'         => 'created',
+					'review_id'      => $review_id,
+					'occurrence_id'  => $occurrence_id,
+					'ownership'      => 'batch',
+					'after_checksum' => hash( 'sha256', wp_json_encode( $review ) ),
+					'actor_id'       => (int) ( $journal['actor_id'] ?? 0 ),
+					'created_at'     => Clock::utc_now(),
+				)
+			);
+			if ( false === $logged ) {
+				$wpdb->query( 'ROLLBACK' );
+				return array( 'status' => 'failed', 'review_id' => 0, 'occurrence_id' => 0, 'reason' => 'journal insert failed' );
+			}
+		}
+		$wpdb->query( 'COMMIT' );
+		return array(
+			'status'        => 'created',
+			'review_id'     => $review_id,
+			'occurrence_id' => $occurrence_id,
+			'reason'        => '',
+		);
+	}
+
+	/**
 	 * Insert canonical review.
 	 *
 	 * @param array  $record      Record.

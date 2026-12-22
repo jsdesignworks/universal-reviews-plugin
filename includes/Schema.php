@@ -116,6 +116,7 @@ class Schema {
 			unit_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			provider varchar(64) NOT NULL,
 			listing_id varchar(64) NOT NULL DEFAULT '',
+			account_key varchar(191) NOT NULL DEFAULT '',
 			listing_url text NULL,
 			original_source varchar(64) NOT NULL DEFAULT '',
 			mapping_status varchar(32) NOT NULL DEFAULT 'unassigned',
@@ -233,11 +234,89 @@ class Schema {
 			dry_run tinyint(1) NOT NULL DEFAULT 1,
 			totals longtext NULL,
 			failed_csv longtext NULL,
+			file_digest varchar(64) NOT NULL DEFAULT '',
+			source_slug varchar(64) NOT NULL DEFAULT '',
+			account_key varchar(191) NOT NULL DEFAULT '',
+			preview_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			idempotency_key varchar(64) NOT NULL DEFAULT '',
+			progress longtext NULL,
 			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id),
-			KEY status (status)
+			KEY status (status),
+			KEY preview_id (preview_id),
+			KEY idempotency_key (idempotency_key)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('csv_previews')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			preview_key varchar(64) NOT NULL,
+			actor_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			source_slug varchar(64) NOT NULL DEFAULT '',
+			account_key varchar(191) NOT NULL DEFAULT '',
+			file_name varchar(191) NOT NULL DEFAULT '',
+			file_digest varchar(64) NOT NULL DEFAULT '',
+			mapping_digest varchar(64) NOT NULL DEFAULT '',
+			parser_version varchar(16) NOT NULL DEFAULT '',
+			status varchar(32) NOT NULL DEFAULT 'previewing',
+			mapping longtext NULL,
+			totals longtext NULL,
+			expires_at datetime NOT NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY preview_key (preview_key),
+			KEY actor_status (actor_id, status),
+			KEY expires_at (expires_at)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('csv_rows')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			preview_id bigint(20) unsigned NOT NULL,
+			record_no int(11) NOT NULL DEFAULT 0,
+			checksum varchar(64) NOT NULL DEFAULT '',
+			status varchar(32) NOT NULL DEFAULT 'ready',
+			reason varchar(191) NOT NULL DEFAULT '',
+			estate_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			unit_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			listing_id varchar(64) NOT NULL DEFAULT '',
+			external_review_id varchar(64) NOT NULL DEFAULT '',
+			pair_key varchar(64) NOT NULL DEFAULT '',
+			decision varchar(32) NOT NULL DEFAULT '',
+			payload longtext NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY preview_status (preview_id, status),
+			KEY preview_record (preview_id, record_no)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('csv_journal')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			batch_id bigint(20) unsigned NOT NULL,
+			row_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			action varchar(32) NOT NULL,
+			review_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			occurrence_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			ownership varchar(32) NOT NULL DEFAULT '',
+			after_checksum varchar(64) NOT NULL DEFAULT '',
+			actor_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY batch_action (batch_id, action),
+			KEY review_id (review_id),
+			KEY occurrence_id (occurrence_id)
+		) $charset;";
+
+		$sql[] = "CREATE TABLE {$t('csv_presets')} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			source_slug varchar(64) NOT NULL,
+			account_key varchar(191) NOT NULL DEFAULT '',
+			mapping longtext NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY source_account (source_slug, account_key)
 		) $charset;";
 
 		$sql[] = "CREATE TABLE {$t('audit')} (
@@ -317,7 +396,31 @@ class Schema {
 			dbDelta( $statement );
 		}
 
+		self::migrate_listing_identity();
 		update_option( 'jsdwrh_db_version', JSDWRH_DB_VERSION, false );
+	}
+
+	/**
+	 * Allow the same listing ID on different source accounts.
+	 */
+	private static function migrate_listing_identity() {
+		global $wpdb;
+		$table = self::table( 'listings' );
+		$dupes = $wpdb->get_var( "SELECT COUNT(*) FROM (SELECT provider, account_key, listing_id, estate_id, unit_id, COUNT(*) AS total FROM {$table} GROUP BY provider, account_key, listing_id, estate_id, unit_id HAVING total > 1) AS grouped" );
+		if ( (int) $dupes > 0 ) {
+			return;
+		}
+		$indexes = $wpdb->get_results( "SHOW INDEX FROM {$table}", ARRAY_A );
+		$names   = array();
+		foreach ( (array) $indexes as $index ) {
+			$names[ $index['Key_name'] ] = true;
+		}
+		if ( isset( $names['provider_listing_scope'] ) ) {
+			$wpdb->query( "ALTER TABLE {$table} DROP INDEX provider_listing_scope" );
+		}
+		if ( empty( $names['provider_account_listing'] ) ) {
+			$wpdb->query( "ALTER TABLE {$table} ADD UNIQUE KEY provider_account_listing (provider, account_key, listing_id, estate_id, unit_id)" );
+		}
 	}
 
 	/**

@@ -97,8 +97,18 @@ jsdwrh_assert( array() === OalrParser::code_map(), 'no client property code map 
 
 $csv = CsvParser::parse( "estate_key,listing_id\nharbor,1584564011533642394\n" );
 jsdwrh_assert( '1584564011533642394' === $csv['rows'][0]['listing_id'], 'CSV listing ID remains a string' );
-$bad = CsvParser::parse( "estate_key,body\nharbor,=1+1\n" );
-jsdwrh_assert( ! empty( $bad['errors'] ), 'CSV formula rows rejected' );
+$formula = CsvParser::parse( "estate_key,body\nharbor,=1+1\n" );
+jsdwrh_assert( empty( $formula['errors'] ) && '=1+1' === $formula['rows'][0]['body'], 'CSV keeps formula-looking review text for storage' );
+$quoted = CsvParser::parse( "estate_key,body,display_name\nharbor,\"Kitchen, porch, and \"\"quiet\"\" rooms.\",\"Renée\"\n" );
+jsdwrh_assert( 'Kitchen, porch, and "quiet" rooms.' === $quoted['rows'][0]['body'], 'CSV keeps quoted commas and escaped quotes' );
+$bom = CsvParser::parse( "\xEF\xBB\xBFestate_key,listing_id\nharbor,00123\n" );
+jsdwrh_assert( '00123' === $bom['rows'][0]['listing_id'], 'CSV strips a UTF-8 BOM and keeps leading zeros' );
+$multi = CsvParser::parse( "estate_key,body\nharbor,\"Line one\nLine two\"\n" );
+jsdwrh_assert( 1 === count( $multi['rows'] ) && false !== strpos( $multi['rows'][0]['body'], 'Line two' ), 'CSV keeps an embedded newline as one record' );
+$bad_width = CsvParser::parse( "estate_key,body\nharbor\n" );
+jsdwrh_assert( ! empty( $bad_width['errors'] ), 'CSV reports an unexpected field count' );
+$dup_header = CsvParser::parse( "estate_key,estate_key\nharbor,harbor\n" );
+jsdwrh_assert( ! empty( $dup_header['errors'] ), 'CSV rejects duplicate headers' );
 
 $live = '/tmp/inspect/oalr-reviews.html';
 if ( is_readable( $live ) ) {

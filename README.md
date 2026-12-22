@@ -1,6 +1,6 @@
 # JSDW Review Hub
 
-Standalone WordPress plugin for guest reviews. Author: JS Design Works, LLC. Slug: `jsdw-review-hub`. Version: 1.0.0.
+Standalone WordPress plugin for guest reviews. Author: JS Design Works, LLC. Slug: `jsdw-review-hub`. Version: 1.1.0.
 
 This plugin installs on any WordPress site. It does not ship a client property list, client domain, or client review-page URL. Property post types and the testimonials page are discovered from the current site.
 
@@ -44,6 +44,9 @@ wp jsdwrh sync --provider=guesty --dry-run
 wp jsdwrh rebuild
 wp jsdwrh html_preview --file=/path/to/reviews.html
 wp jsdwrh rollback --batch=1
+wp jsdwrh csv_preview --file=/path/to/reviews.csv --provider=ownerrez
+wp jsdwrh csv_import --preview=1 --ack-held
+wp jsdwrh csv_rollback_preview --batch=1
 ```
 
 Seeding is restricted to disposable development sites with `JSDWRH_ALLOW_SEED`.

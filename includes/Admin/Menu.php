@@ -43,6 +43,7 @@ class Menu {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_post' ) );
+		CsvScreen::hooks();
 		add_action( 'admin_init', array( __CLASS__, 'maybe_redirect_wizard' ) );
 	}
 
@@ -111,11 +112,15 @@ class Menu {
 		if ( empty( $_POST['jsdwrh_action'] ) ) {
 			return;
 		}
+		$action = sanitize_key( wp_unslash( $_POST['jsdwrh_action'] ) );
+		if ( in_array( $action, CsvScreen::actions(), true ) ) {
+			CsvScreen::handle( $action );
+			return;
+		}
 		if ( ! Capabilities::can_manage() ) {
 			return;
 		}
 		check_admin_referer( 'jsdwrh_admin' );
-		$action = sanitize_key( wp_unslash( $_POST['jsdwrh_action'] ) );
 
 		switch ( $action ) {
 			case 'save_wizard':
@@ -590,27 +595,7 @@ class Menu {
 		if ( is_array( $preview ) ) {
 			echo '<h3>' . esc_html__( 'Preview totals', 'jsdw-review-hub' ) . '</h3><pre id="jsdwrh-html-preview">' . esc_html( wp_json_encode( $preview, JSON_PRETTY_PRINT ) ) . '</pre>';
 		}
-		echo '<h2>' . esc_html__( 'CSV or JSON import', 'jsdw-review-hub' ) . '</h2>';
-		echo '<form method="post" enctype="multipart/form-data">';
-		wp_nonce_field( 'jsdwrh_admin' );
-		echo '<p><input type="file" name="csv_file" accept=".csv,.json"></p>';
-		echo '<button class="button" name="jsdwrh_action" value="csv_preview">' . esc_html__( 'Preview CSV', 'jsdw-review-hub' ) . '</button></form>';
-		echo '<p><a href="#" id="jsdwrh-csv-template">' . esc_html__( 'CSV template columns are documented in the import guide.', 'jsdw-review-hub' ) . '</a></p>';
-		echo '<pre>' . esc_html( CsvParser::template() ) . '</pre>';
-		global $wpdb;
-		$batches = $wpdb->get_results( 'SELECT id, batch_type, status, dry_run, created_at FROM ' . Schema::table( 'batches' ) . ' ORDER BY id DESC LIMIT 20', ARRAY_A );
-		echo '<h2>' . esc_html__( 'Import history', 'jsdw-review-hub' ) . '</h2><table class="widefat striped" id="jsdwrh-batches"><thead><tr><th>ID</th><th>Type</th><th>Status</th><th>Dry run</th><th>Actions</th></tr></thead><tbody>';
-		foreach ( (array) $batches as $batch ) {
-			echo '<tr><td>' . esc_html( (string) $batch['id'] ) . '</td><td>' . esc_html( $batch['batch_type'] ) . '</td><td>' . esc_html( $batch['status'] ) . '</td><td>' . esc_html( $batch['dry_run'] ? 'yes' : 'no' ) . '</td><td>';
-			echo '<form method="post">';
-			wp_nonce_field( 'jsdwrh_admin' );
-			echo '<input type="hidden" name="batch_id" value="' . esc_attr( (string) $batch['id'] ) . '">';
-			echo '<button class="button" name="jsdwrh_action" value="rollback_batch">' . esc_html__( 'Roll back', 'jsdw-review-hub' ) . '</button></form></td></tr>';
-		}
-		if ( ! $batches ) {
-			echo '<tr><td colspan="5">' . esc_html__( 'No import batches yet.', 'jsdw-review-hub' ) . '</td></tr>';
-		}
-		echo '</tbody></table>';
+		CsvScreen::render();
 		echo '<form method="post">';
 		wp_nonce_field( 'jsdwrh_admin' );
 		echo '<button class="button" name="jsdwrh_action" value="export_config" id="jsdwrh-export-config">' . esc_html__( 'Export configuration', 'jsdw-review-hub' ) . '</button></form>';
@@ -806,6 +791,16 @@ class Menu {
 	 */
 	private static function notice( $message, $type = 'success' ) {
 		set_transient( 'jsdwrh_admin_notice', array( 'message' => $message, 'type' => $type ), 60 );
+	}
+
+	/**
+	 * Store a notice from another admin screen.
+	 *
+	 * @param string $message Message.
+	 * @param string $type    Type.
+	 */
+	public static function notice_public( $message, $type = 'success' ) {
+		self::notice( $message, $type );
 	}
 
 	/**

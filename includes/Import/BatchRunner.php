@@ -126,6 +126,10 @@ class BatchRunner {
 		if ( ! $batch ) {
 			return;
 		}
+		if ( 'csv' === $batch['batch_type'] ) {
+			\JSDW\ReviewHub\Import\CsvImport::rollback( (int) $batch_id );
+			return;
+		}
 		$payload = json_decode( (string) $batch['totals'], true );
 		$created = isset( $payload['created'] ) ? (array) $payload['created'] : array();
 		foreach ( $created as $row ) {

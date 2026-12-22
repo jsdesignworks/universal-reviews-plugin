@@ -33,6 +33,10 @@ $tables = array(
 	'leases',
 	'summaries',
 	'rails',
+	'csv_previews',
+	'csv_rows',
+	'csv_journal',
+	'csv_presets',
 );
 
 foreach ( $tables as $suffix ) {

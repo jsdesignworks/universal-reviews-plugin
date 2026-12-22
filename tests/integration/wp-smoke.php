@@ -22,7 +22,9 @@ $check = static function ( $cond, $msg ) use ( &$fail, &$pass ) {
 	}
 };
 
-$check( defined( 'JSDWRH_VERSION' ) && '1.0.0' === JSDWRH_VERSION, 'plugin version 1.0.0' );
+$check( defined( 'JSDWRH_VERSION' ) && '1.1.0' === JSDWRH_VERSION, 'plugin version 1.1.0' );
+$check( '1.1.0' === get_option( 'jsdwrh_db_version' ), 'database version 1.1.0' );
+$check( $wpdb_ready = (bool) $GLOBALS['wpdb']->get_var( "SHOW TABLES LIKE '" . $GLOBALS['wpdb']->prefix . "jsdwrh_csv_previews'" ), 'CSV preview table exists' );
 $check( class_exists( '\JSDW\ReviewHub\Plugin' ), 'plugin class loaded' );
 $check( shortcode_exists( 'jsdw_reviews' ), 'jsdw_reviews registered' );
 $check( shortcode_exists( 'jsdw_reviews_directory' ), 'directory shortcode registered' );

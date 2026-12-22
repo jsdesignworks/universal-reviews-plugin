@@ -34,6 +34,7 @@ class Scheduler {
 		add_action( 'jsdwrh_health', array( Jobs::class, 'health' ) );
 		add_action( 'jsdwrh_reconcile', array( Jobs::class, 'reconcile' ) );
 		add_action( 'jsdwrh_import_batch', array( Jobs::class, 'import_batch' ), 10, 1 );
+		add_action( 'jsdwrh_csv_import', array( Jobs::class, 'csv_import' ), 10, 1 );
 	}
 
 	/**
@@ -88,12 +89,12 @@ class Scheduler {
 	 * @param array  $args Args. No secrets.
 	 * @return int
 	 */
-	public static function enqueue( $hook, array $args = array() ) {
+	public static function enqueue( $hook, array $args = array(), $unique = true ) {
 		if ( ! self::ready() ) {
 			Jobs::dispatch_fallback( $hook, $args );
 			return 0;
 		}
-		return (int) as_enqueue_async_action( $hook, $args, self::GROUP, true );
+		return (int) as_enqueue_async_action( $hook, $args, self::GROUP, (bool) $unique );
 	}
 
 	/**
