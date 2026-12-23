@@ -71,10 +71,7 @@ class PublicApi {
 	 * @return \WP_REST_Response
 	 */
 	public static function collection( $request ) {
-		$sort = sanitize_key( $request->get_param( 'sort' ) ?: 'newest' );
-		if ( ! in_array( $sort, array( 'newest', 'oldest', 'highest', 'lowest' ), true ) ) {
-			$sort = 'newest';
-		}
+		$sort = \JSDW\ReviewHub\Frontend\Display::normalize_sort( (string) $request->get_param( 'sort' ) );
 		$args = array(
 			'limit'  => max( 1, min( 24, (int) ( $request->get_param( 'limit' ) ?: 6 ) ) ),
 			'sort'   => $sort,
@@ -116,11 +113,23 @@ class PublicApi {
 			$items[] = Repository::public_card( $row, true, $map );
 		}
 
+		$estate_id = isset( $args['estate_id'] ) ? (int) $args['estate_id'] : 0;
+		$sources   = array();
+		foreach ( Repository::sources( $estate_id ) as $source_key ) {
+			$sources[] = array(
+				'value' => $source_key,
+				'label' => Repository::source_label( $source_key ),
+			);
+		}
 		$response = new \WP_REST_Response(
 			array(
-				'items' => $items,
-				'total' => (int) $result['total'],
-				'next'  => $result['next'],
+				'items'   => $items,
+				'total'   => (int) $result['total'],
+				'next'    => $result['next'],
+				'filters' => array(
+					'sources'   => $sources,
+					'occasions' => Repository::occasions( $estate_id ),
+				),
 			),
 			200
 		);

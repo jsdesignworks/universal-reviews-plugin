@@ -2,6 +2,7 @@
   'use strict';
 
   var rest = (window.jsdwrhFront && window.jsdwrhFront.rest) || '';
+  var defaultSort = (window.jsdwrhFront && window.jsdwrhFront.defaultSort) || 'direct';
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function qs(root, sel) { return root.querySelector(sel); }
@@ -106,8 +107,13 @@
       sel.appendChild(opt);
       values.forEach(function (v) {
         var o = document.createElement('option');
-        o.value = v;
-        o.textContent = v;
+        if (v && typeof v === 'object') {
+          o.value = v.value || '';
+          o.textContent = v.label || v.value || '';
+        } else {
+          o.value = v;
+          o.textContent = v;
+        }
         sel.appendChild(o);
       });
       sel.value = current;
@@ -116,6 +122,7 @@
     function cardEl(item, full) {
       var article = document.createElement('article');
       article.className = 'jsdwrh-card';
+      if (item.id) article.id = 'review-' + item.id;
       var row = document.createElement('div');
       row.className = 'jsdwrh-row';
       var stars = document.createElement('span');
@@ -135,7 +142,7 @@
         article.appendChild(h);
       }
       var p = document.createElement('p');
-      p.textContent = full ? (item.body || item.excerpt || '') : (item.excerpt || '');
+      p.textContent = item.body || item.excerpt || '';
       article.appendChild(p);
       if (!full) {
         var btn = document.createElement('button');
@@ -186,7 +193,7 @@
       var params = new URLSearchParams();
       params.set('estate_id', root.getAttribute('data-estate') || '');
       params.set('limit', '3');
-      params.set('sort', (qs(tools, '[name=sort]') || {}).value || 'newest');
+      params.set('sort', (qs(tools, '[name=sort]') || {}).value || defaultSort);
       var q = (qs(tools, '[name=q]') || {}).value || '';
       var source = (qs(tools, '[name=source]') || {}).value || '';
       var occasion = (qs(tools, '[name=occasion]') || {}).value || '';
@@ -226,11 +233,10 @@
             b.addEventListener('click', function () { loadDialog(false); });
             more.appendChild(b);
           }
-          var sources = {}, occasions = {};
-          state.items.forEach(function (item) {
-            if (item.source) sources[item.source] = item.source_label || item.source;
-            if (item.occasion) occasions[item.occasion] = item.occasion;
-          });
+          if (data.filters) {
+            fillSelect(qs(tools, '[name=source]'), data.filters.sources || [], 'All sources');
+            fillSelect(qs(tools, '[name=occasion]'), data.filters.occasions || [], 'All occasions');
+          }
         })
         .catch(function (err) { if (err.name !== 'AbortError') { /* keep current list */ } });
     }
@@ -270,7 +276,7 @@
       }
       var reset = qs(dialog, '[data-jsdwrh-reset]');
       if (reset) reset.addEventListener('click', function () {
-        qsa(tools, 'input,select').forEach(function (el) { el.value = el.tagName === 'SELECT' && el.name === 'sort' ? 'newest' : ''; });
+        qsa(tools, 'input,select').forEach(function (el) { el.value = el.tagName === 'SELECT' && el.name === 'sort' ? defaultSort : ''; });
         loadDialog(true);
       });
     }
@@ -312,11 +318,13 @@
       items.forEach(function (item) {
         var article = document.createElement('article');
         article.className = 'jsdwrh-card';
+        if (item.id) article.id = 'review-' + item.id;
         var row = document.createElement('div');
         row.className = 'jsdwrh-row';
         var stars = document.createElement('span');
         stars.className = 'jsdwrh-stars';
         var r = Math.round(item.rating || 0);
+        stars.setAttribute('aria-label', (item.rating || 0) + ' out of 5');
         stars.textContent = '★★★★★'.slice(0, r) + '☆☆☆☆☆'.slice(0, 5 - r);
         var src = document.createElement('span');
         src.className = 'jsdwrh-source';
@@ -325,7 +333,17 @@
         article.appendChild(row);
         var tag = document.createElement('div');
         tag.className = 'jsdwrh-tag';
-        tag.textContent = (item.estate_name || '') + (item.occasion ? ' · ' + item.occasion : '');
+        var linkProperties = root.getAttribute('data-link-properties') === '1' && item.property_url;
+        if (linkProperties) {
+          var estateLink = document.createElement('a');
+          estateLink.className = 'jsdwrh-estate-link';
+          estateLink.href = item.property_url;
+          estateLink.textContent = item.estate_name || '';
+          tag.appendChild(estateLink);
+        } else {
+          tag.appendChild(document.createTextNode(item.estate_name || ''));
+        }
+        if (item.occasion) tag.appendChild(document.createTextNode(' · ' + item.occasion));
         article.appendChild(tag);
         if (item.title) { var h = document.createElement('h3'); h.textContent = item.title; article.appendChild(h); }
         var p = document.createElement('p'); p.textContent = item.body || item.excerpt || ''; article.appendChild(p);
@@ -335,6 +353,13 @@
         meta.appendChild(b);
         if (item.date_label) { meta.appendChild(document.createElement('br')); var sm = document.createElement('small'); sm.textContent = item.date_label; meta.appendChild(sm); }
         person.appendChild(av); person.appendChild(meta); article.appendChild(person);
+        if (linkProperties) {
+          var view = document.createElement('a');
+          view.className = 'jsdwrh-link';
+          view.href = item.property_url;
+          view.textContent = 'View ' + (item.estate_name || 'property');
+          article.appendChild(view);
+        }
         results.appendChild(article);
       });
     }
@@ -349,7 +374,10 @@
           renderCards(data.items || [], append);
           var shown = results.querySelectorAll('.jsdwrh-card').length;
           var active = qs(root, '.jsdwrh-estate-btn[aria-pressed="true"] b');
-          var suffix = active && active.textContent && active.textContent !== 'All' ? ' for ' + active.textContent : '';
+          var dropdown = qs(root, 'select[name=jsdwrh_property]');
+          var suffix = '';
+          if (active && active.textContent && active.textContent !== 'All') suffix = ' for ' + active.textContent;
+          else if (dropdown && dropdown.value) suffix = ' for ' + dropdown.options[dropdown.selectedIndex].text.replace(/\s+\(\d+\)$/, '');
           count.textContent = 'Showing ' + shown + ' of ' + (data.total || 0) + ' reviews' + suffix;
           root.setAttribute('data-next', data.next || '');
           more.innerHTML = '';
@@ -396,7 +424,17 @@
       e.preventDefault();
       fetchPage(false);
     });
-    form.addEventListener('change', function () { if (window.fetch) fetchPage(false); });
+    form.addEventListener('change', function (e) {
+      if (!window.fetch) return;
+      if (e.target && e.target.name === 'jsdwrh_property') {
+        var url = new URL(window.location.href);
+        url.searchParams.delete('property');
+        if (e.target.value) url.searchParams.set('jsdwrh_property', e.target.value); else url.searchParams.delete('jsdwrh_property');
+        url.searchParams.delete('unit');
+        window.history.pushState({}, '', url.toString());
+      }
+      fetchPage(false);
+    });
 
     more.addEventListener('click', function (e) {
       if (e.target && e.target.closest('[data-jsdwrh-load]')) {

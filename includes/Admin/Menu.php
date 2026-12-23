@@ -217,13 +217,24 @@ class Menu {
 				self::notice( __( 'Summaries rebuilt.', 'jsdw-review-hub' ) );
 				break;
 			case 'save_display':
-				Settings::update(
-					array(
-						'testimonials_page_id' => absint( $_POST['testimonials_page_id'] ?? 0 ),
-						'schema_enabled'       => empty( $_POST['schema_enabled'] ) ? 0 : 1,
-						'direct_form_enabled'  => empty( $_POST['direct_form_enabled'] ) ? 0 : 1,
-					)
+				$sort = sanitize_key( wp_unslash( $_POST['default_sort'] ?? 'direct' ) );
+				if ( ! in_array( $sort, \JSDW\ReviewHub\Frontend\Display::sorts(), true ) ) {
+					$sort = 'direct';
+				}
+				$patch = array(
+					'testimonials_page_id'    => absint( $_POST['testimonials_page_id'] ?? 0 ),
+					'schema_enabled'          => empty( $_POST['schema_enabled'] ) ? 0 : 1,
+					'direct_form_enabled'     => empty( $_POST['direct_form_enabled'] ) ? 0 : 1,
+					'default_sort'            => $sort,
+					'property_filter_enabled' => empty( $_POST['property_filter_enabled'] ) ? 0 : 1,
+					'property_pills_enabled'  => empty( $_POST['property_pills_enabled'] ) ? 0 : 1,
 				);
+				foreach ( \JSDW\ReviewHub\Frontend\Display::color_fields() as $key => $field ) {
+					$color = isset( $_POST[ $key ] ) ? sanitize_hex_color( wp_unslash( $_POST[ $key ] ) ) : '';
+					$patch[ $key ] = $color ? $color : $field['default'];
+				}
+				Settings::update( $patch );
+				Builder::rebuild_all();
 				self::notice( __( 'Display settings saved.', 'jsdw-review-hub' ) );
 				break;
 			case 'save_settings':
@@ -648,8 +659,30 @@ class Menu {
 		echo '<form method="post" id="jsdwrh-display-form">';
 		wp_nonce_field( 'jsdwrh_admin' );
 		echo '<p><label for="jsdwrh-testimonials-page">' . esc_html__( 'Testimonials page ID override', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-testimonials-page" name="testimonials_page_id" type="number" value="' . esc_attr( (string) Settings::get( 'testimonials_page_id', 0 ) ) . '"></p>';
-		echo '<p><label><input type="checkbox" name="schema_enabled" value="1" ' . checked( Settings::get( 'schema_enabled' ), 1, false ) . '> ' . esc_html__( 'Enable structured data after eligibility review', 'jsdw-review-hub' ) . '</label></p>';
+		echo '<p><label><input type="checkbox" name="schema_enabled" value="1" ' . checked( Settings::get( 'schema_enabled' ), 1, false ) . '> ' . esc_html__( 'Enable structured data for review pages and individual reviews', 'jsdw-review-hub' ) . '</label></p>';
 		echo '<p><label><input type="checkbox" name="direct_form_enabled" value="1" ' . checked( Settings::get( 'direct_form_enabled' ), 1, false ) . '> ' . esc_html__( 'Enable direct review form', 'jsdw-review-hub' ) . '</label></p>';
+		echo '<p><label><input type="checkbox" name="property_filter_enabled" value="1" ' . checked( Settings::get( 'property_filter_enabled' ), 1, false ) . '> ' . esc_html__( 'Show the property filter', 'jsdw-review-hub' ) . '</label></p>';
+		echo '<p><label><input type="checkbox" name="property_pills_enabled" value="1" ' . checked( Settings::get( 'property_pills_enabled' ), 1, false ) . '> ' . esc_html__( 'Use property pills instead of the property dropdown', 'jsdw-review-hub' ) . '</label></p>';
+		echo '<p><label for="jsdwrh-default-sort">' . esc_html__( 'Default review sort', 'jsdw-review-hub' ) . '</label><br><select id="jsdwrh-default-sort" name="default_sort">';
+		$sort_labels = array(
+			'direct'  => __( 'Direct first, then newest', 'jsdw-review-hub' ),
+			'newest'  => __( 'Newest first', 'jsdw-review-hub' ),
+			'oldest'  => __( 'Oldest first', 'jsdw-review-hub' ),
+			'highest' => __( 'Highest rated', 'jsdw-review-hub' ),
+			'lowest'  => __( 'Lowest rated', 'jsdw-review-hub' ),
+		);
+		$current_sort = \JSDW\ReviewHub\Frontend\Display::default_sort();
+		foreach ( $sort_labels as $value => $label ) {
+			echo '<option value="' . esc_attr( $value ) . '" ' . selected( $current_sort, $value, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select></p>';
+		echo '<h2>' . esc_html__( 'Review colors', 'jsdw-review-hub' ) . '</h2>';
+		echo '<div class="jsdwrh-color-grid">';
+		foreach ( \JSDW\ReviewHub\Frontend\Display::color_fields() as $key => $field ) {
+			echo '<p><label for="jsdwrh-' . esc_attr( $key ) . '">' . esc_html( $field['label'] ) . '</label><br>';
+			echo '<input id="jsdwrh-' . esc_attr( $key ) . '" type="color" name="' . esc_attr( $key ) . '" value="' . esc_attr( \JSDW\ReviewHub\Frontend\Display::color( $key ) ) . '"></p>';
+		}
+		echo '</div>';
 		echo '<button class="button button-primary" name="jsdwrh_action" value="save_display">' . esc_html__( 'Save display settings', 'jsdw-review-hub' ) . '</button></form>';
 	}
 
@@ -661,7 +694,7 @@ class Menu {
 			'[jsdw_reviews property="current" layout="property" limit="10" stars="5"]',
 			'[jsdw_reviews property="property-slug" layout="property"]',
 			'[jsdw_reviews layout="carousel" scope="portfolio" limit="10" autoplay="false"]',
-			'[jsdw_reviews_directory property_filter="buttons" show_counts="true" filters="property,unit,source,occasion,rating" per_page="6"]',
+			'[jsdw_reviews_directory property_filter="dropdown" show_counts="true" filters="property,unit,source,occasion,rating" per_page="6"]',
 			'[jsdw_reviews layout="grid" scope="portfolio" category="weddings" limit="6"]',
 			'[jsdw_rating property="current" show_count="true"]',
 			'[jsdw_review_form property="current"]',

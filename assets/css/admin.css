@@ -9,4 +9,6 @@
 .jsdwrh-admin :focus{outline:2px solid #132B47;outline-offset:2px}
 @media (max-width:782px){.jsdwrh-admin .jsdwrh-pair-cols{grid-template-columns:1fr}}
 .jsdwrh-admin label{font-weight:600}
+.jsdwrh-admin .jsdwrh-color-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 16px;margin:0 0 16px}
+.jsdwrh-admin input[type=color]{width:64px;height:36px;padding:2px;border:1px solid #dfe5ed;background:#fff}
 .jsdwrh-admin input[type=text],.jsdwrh-admin input[type=email],.jsdwrh-admin input[type=password],.jsdwrh-admin input[type=number],.jsdwrh-admin select{min-height:36px}

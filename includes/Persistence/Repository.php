@@ -222,14 +222,15 @@ class Repository {
 			$where[] = 'stars_normalized >= 4.999';
 		}
 
-		$sort = isset( $args['sort'] ) ? $args['sort'] : 'newest';
+		$sort = \JSDW\ReviewHub\Frontend\Display::normalize_sort( isset( $args['sort'] ) ? $args['sort'] : '' );
 		$order_map = array(
+			'direct'  => "CASE WHEN origin_source = 'direct' THEN 0 ELSE 1 END ASC, review_date DESC, id DESC",
 			'newest'  => 'review_date DESC, id DESC',
 			'oldest'  => 'review_date ASC, id ASC',
 			'highest' => 'stars_normalized DESC, review_date DESC, id DESC',
 			'lowest'  => 'stars_normalized ASC, review_date DESC, id DESC',
 		);
-		$order = isset( $order_map[ $sort ] ) ? $order_map[ $sort ] : $order_map['newest'];
+		$order = isset( $order_map[ $sort ] ) ? $order_map[ $sort ] : $order_map['direct'];
 
 		$limit = isset( $args['limit'] ) ? max( 1, min( 24, (int) $args['limit'] ) ) : 6;
 
@@ -241,7 +242,22 @@ class Repository {
 		if ( ! empty( $args['cursor'] ) ) {
 			$decoded = json_decode( base64_decode( (string) $args['cursor'] ), true );
 			if ( is_array( $decoded ) && isset( $decoded['id'] ) ) {
-				if ( 'oldest' === $sort ) {
+				if ( 'direct' === $sort ) {
+					$last_direct = ( isset( $decoded['source'] ) && 'direct' === $decoded['source'] );
+					if ( $last_direct ) {
+						$cursor_sql = " AND ((origin_source = 'direct' AND (review_date < %s OR (review_date = %s AND id < %d) OR (review_date IS NULL AND id < %d))) OR origin_source <> 'direct')";
+						$params[]   = $decoded['date'];
+						$params[]   = $decoded['date'];
+						$params[]   = (int) $decoded['id'];
+						$params[]   = (int) $decoded['id'];
+					} else {
+						$cursor_sql = " AND origin_source <> 'direct' AND (review_date < %s OR (review_date = %s AND id < %d) OR (review_date IS NULL AND id < %d))";
+						$params[]   = $decoded['date'];
+						$params[]   = $decoded['date'];
+						$params[]   = (int) $decoded['id'];
+						$params[]   = (int) $decoded['id'];
+					}
+				} elseif ( 'oldest' === $sort ) {
 					$cursor_sql = ' AND (review_date > %s OR (review_date = %s AND id > %d) OR (review_date IS NULL AND id > %d))';
 					$params[]   = $decoded['date'];
 					$params[]   = $decoded['date'];
@@ -277,9 +293,10 @@ class Repository {
 			$next = base64_encode(
 				wp_json_encode(
 					array(
-						'id'    => (int) $last['id'],
-						'date'  => $last['review_date'],
-						'stars' => $last['stars_normalized'],
+						'id'     => (int) $last['id'],
+						'date'   => $last['review_date'],
+						'stars'  => $last['stars_normalized'],
+						'source' => $last['origin_source'],
 					)
 				)
 			);
@@ -340,18 +357,21 @@ class Repository {
 	 * @return array
 	 */
 	public static function public_card( array $row, $full = false, array $estates = array() ) {
-		$estate_name = '';
-		if ( isset( $estates[ (int) $row['estate_id'] ] ) ) {
-			$estate_name = $estates[ (int) $row['estate_id'] ]['display_name'];
-		}
-		$body = (string) $row['body'];
+		$estate      = isset( $estates[ (int) $row['estate_id'] ] ) ? $estates[ (int) $row['estate_id'] ] : null;
+		$estate_name = $estate ? $estate['display_name'] : '';
+		$body        = (string) $row['body'];
+		$property_url = $estate ? \JSDW\ReviewHub\Frontend\Display::estate_url( $estate ) : '';
 		return array(
 			'id'            => (int) $row['id'],
 			'estate_id'     => (int) $row['estate_id'],
 			'unit_id'       => (int) $row['unit_id'],
 			'estate_name'   => $estate_name,
+			'estate_slug'   => $estate ? (string) $estate['public_slug'] : '',
+			'property_url'  => $property_url,
+			'review_url'    => \JSDW\ReviewHub\Frontend\Display::review_url( (int) $row['id'] ),
 			'display_name'  => $row['display_name'],
 			'initials'      => Text::initials( $row['display_name'] ),
+			'review_date'   => $row['review_date'],
 			'date_label'    => Text::month_year( $row['review_date'], $row['date_precision'] ),
 			'source'        => $row['origin_source'],
 			'source_label'  => self::source_label( $row['origin_source'] ),
@@ -370,10 +390,31 @@ class Repository {
 	 * @param string $source Source key.
 	 * @return string
 	 */
-	public static function occasions() {
+	public static function occasions( $estate_id = 0 ) {
 		global $wpdb;
 		$table = Schema::table( 'reviews' );
-		$rows  = $wpdb->get_col( "SELECT DISTINCT occasion FROM {$table} WHERE published = 1 AND eligible = 1 AND occasion <> '' ORDER BY occasion ASC" );
+		if ( $estate_id ) {
+			$rows = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT occasion FROM {$table} WHERE estate_id = %d AND published = 1 AND eligible = 1 AND occasion <> '' ORDER BY occasion ASC", (int) $estate_id ) );
+		} else {
+			$rows = $wpdb->get_col( "SELECT DISTINCT occasion FROM {$table} WHERE published = 1 AND eligible = 1 AND occasion <> '' ORDER BY occasion ASC" );
+		}
+		return $rows ? $rows : array();
+	}
+
+	/**
+	 * Distinct published origin sources.
+	 *
+	 * @param int $estate_id Optional estate ID.
+	 * @return array
+	 */
+	public static function sources( $estate_id = 0 ) {
+		global $wpdb;
+		$table = Schema::table( 'reviews' );
+		if ( $estate_id ) {
+			$rows = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT origin_source FROM {$table} WHERE estate_id = %d AND published = 1 AND eligible = 1 AND origin_source <> '' ORDER BY origin_source ASC", (int) $estate_id ) );
+		} else {
+			$rows = $wpdb->get_col( "SELECT DISTINCT origin_source FROM {$table} WHERE published = 1 AND eligible = 1 AND origin_source <> '' ORDER BY origin_source ASC" );
+		}
 		return $rows ? $rows : array();
 	}
 

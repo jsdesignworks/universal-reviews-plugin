@@ -1,6 +1,6 @@
 # JSDW Review Hub
 
-Standalone WordPress plugin for guest reviews. Author: JS Design Works, LLC. Slug: `jsdw-review-hub`. Version: 1.1.0.
+Standalone WordPress plugin for guest reviews. Author: JS Design Works, LLC. Slug: `jsdw-review-hub`. Version: 1.2.0.
 
 This plugin installs on any WordPress site. It does not ship a client property list, client domain, or client review-page URL. Property post types and the testimonials page are discovered from the current site.
 
@@ -11,7 +11,9 @@ This plugin installs on any WordPress site. It does not ship a client property l
 3. Complete Review Hub > Setup Wizard.
 4. Confirm mappings before any sync.
 
-The plugin does not change booking, calendar, gallery, SEO, or theme files.
+The plugin does not change booking, calendar, gallery, or theme files. Review Hub can output its own review structured data when that display setting is on.
+
+Uploading a newer plugin ZIP over an existing install keeps reviews, mappings, and shortcodes. Version 1.2.0 then applies the direct-first sort, property dropdown, and structured data defaults.
 
 ## Shortcodes
 
@@ -19,6 +21,9 @@ The plugin does not change booking, calendar, gallery, SEO, or theme files.
 - `[jsdw_reviews property="property-slug" layout="property" limit="10" stars="5"]`
 - `[jsdw_reviews layout="carousel" scope="portfolio" limit="10" autoplay="false"]`
 - `[jsdw_reviews_directory]`
+- `[jsdw_reviews_directory property_filter="dropdown"]`
+- `[jsdw_reviews_directory property_filter="pills"]`
+- `[jsdw_reviews_directory property_filter="none"]`
 - `[jsdw_rating property="current" show_count="true"]`
 - `[jsdw_reviews layout="grid" scope="portfolio" category="events" limit="6"]`
 - `[jsdw_review_form property="current"]`

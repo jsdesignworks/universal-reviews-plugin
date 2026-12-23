@@ -120,7 +120,7 @@ class Shortcodes {
 	public static function directory( $atts ) {
 		$atts = shortcode_atts(
 			array(
-				'property_filter' => 'buttons',
+				'property_filter' => '',
 				'show_counts'     => 'true',
 				'filters'         => 'property,unit,source,occasion,rating',
 				'per_page'        => 6,

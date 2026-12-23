@@ -24,6 +24,7 @@ class Activator {
 	public static function activate() {
 		Schema::install();
 		Settings::maybe_seed();
+		Settings::maybe_migrate();
 		Capabilities::grant_admin();
 		update_option( 'jsdwrh_clone_fingerprint', md5( home_url() . '|' . ABSPATH ), false );
 		set_transient( 'jsdwrh_activation_redirect', 1, 60 );

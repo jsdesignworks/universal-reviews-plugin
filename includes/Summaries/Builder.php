@@ -172,7 +172,7 @@ class Builder {
 		$args  = array(
 			'estate_id'      => $estate_id,
 			'limit'          => $limit,
-			'sort'           => 'newest',
+			'sort'           => \JSDW\ReviewHub\Frontend\Display::default_sort(),
 			'five_star_only' => true,
 		);
 		if ( $unit_id ) {
@@ -197,7 +197,7 @@ class Builder {
 		$estates = self::estate_map();
 		$cards   = array();
 		foreach ( $items as $row ) {
-			$cards[] = Repository::public_card( $row, false, $estates );
+			$cards[] = Repository::public_card( $row, true, $estates );
 		}
 
 		$summary = $unit_id ? self::compute_scope( $estate_id, $unit_id ) : self::compute_scope( $estate_id, 0 );
@@ -210,14 +210,11 @@ class Builder {
 	}
 
 	/**
-	 * Homepage featured rail: latest five-star per estate, then fill by recency.
+	 * Homepage featured rail: pinned reviews, then default sort.
 	 *
 	 * @return array
 	 */
 	public static function homepage_rail() {
-		global $wpdb;
-		$table   = Schema::table( 'reviews' );
-		$now     = Clock::utc_now();
 		$limit   = (int) Settings::get( 'homepage_limit', 10 );
 		$estates = Repository::estates();
 		$opt_out = array_map( 'intval', (array) Settings::get( 'opt_out_estates', array() ) );
@@ -248,57 +245,18 @@ class Builder {
 			}
 		}
 
-		$firsts = array();
-		foreach ( $eligible_estates as $estate_id => $estate ) {
-			$sql = $wpdb->prepare(
-				"SELECT * FROM {$table}
-				WHERE estate_id = %d AND published = 1 AND eligible = 1 AND moderation = 'approved'
-				AND experience_type = 'overnight' AND stars_normalized >= 4.999
-				AND review_date IS NOT NULL AND (expires_at IS NULL OR expires_at > %s)
-				ORDER BY review_date DESC, id DESC LIMIT 1",
-				$estate_id,
-				$now
+		if ( $eligible_estates ) {
+			$result = Repository::query_public(
+				array(
+					'limit' => min( 24, max( $limit, 10 ) ),
+					'sort'  => \JSDW\ReviewHub\Frontend\Display::default_sort(),
+				)
 			);
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-			$row = $wpdb->get_row( $sql, ARRAY_A );
-			if ( $row ) {
-				$firsts[] = $row;
-			}
-		}
-
-		usort(
-			$firsts,
-			static function ( $a, $b ) {
-				$cmp = strcmp( (string) $b['review_date'], (string) $a['review_date'] );
-				return 0 !== $cmp ? $cmp : ( (int) $b['id'] - (int) $a['id'] );
-			}
-		);
-
-		foreach ( $firsts as $row ) {
-			if ( isset( $seen[ $row['id'] ] ) ) {
-				continue;
-			}
-			$picked[]           = $row;
-			$seen[ $row['id'] ] = true;
-			if ( count( $picked ) >= $limit ) {
-				break;
-			}
-		}
-
-		if ( count( $picked ) < $limit && $eligible_estates ) {
-			$ids = implode( ',', array_map( 'intval', array_keys( $eligible_estates ) ) );
-			$sql = $wpdb->prepare(
-				"SELECT * FROM {$table}
-				WHERE estate_id IN ({$ids}) AND published = 1 AND eligible = 1 AND moderation = 'approved'
-				AND experience_type = 'overnight' AND stars_normalized >= 4.999
-				AND review_date IS NOT NULL AND (expires_at IS NULL OR expires_at > %s)
-				ORDER BY review_date DESC, id DESC LIMIT 50",
-				$now
-			);
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$more = $wpdb->get_results( $sql, ARRAY_A ) ?: array();
-			foreach ( $more as $row ) {
+			foreach ( $result['items'] as $row ) {
 				if ( isset( $seen[ $row['id'] ] ) ) {
+					continue;
+				}
+				if ( ! isset( $eligible_estates[ (int) $row['estate_id'] ] ) ) {
 					continue;
 				}
 				$picked[]           = $row;
@@ -307,16 +265,43 @@ class Builder {
 					break;
 				}
 			}
+			$cursor = $result['next'];
+			while ( count( $picked ) < $limit && $cursor ) {
+				$more = Repository::query_public(
+					array(
+						'limit'  => 24,
+						'sort'   => \JSDW\ReviewHub\Frontend\Display::default_sort(),
+						'cursor' => $cursor,
+					)
+				);
+				if ( empty( $more['items'] ) ) {
+					break;
+				}
+				foreach ( $more['items'] as $row ) {
+					if ( isset( $seen[ $row['id'] ] ) ) {
+						continue;
+					}
+					if ( ! isset( $eligible_estates[ (int) $row['estate_id'] ] ) ) {
+						continue;
+					}
+					$picked[]           = $row;
+					$seen[ $row['id'] ] = true;
+					if ( count( $picked ) >= $limit ) {
+						break;
+					}
+				}
+				$cursor = $more['next'];
+			}
 		}
 
 		$map   = self::estate_map();
 		$cards = array();
 		foreach ( array_slice( $picked, 0, $limit ) as $row ) {
-			$cards[] = Repository::public_card( $row, false, $map );
+			$cards[] = Repository::public_card( $row, true, $map );
 		}
 
 		return array(
-			'heading' => $cards ? 'five_star' : 'empty',
+			'heading' => $cards ? 'recent' : 'empty',
 			'cards'   => $cards,
 			'summary' => self::compute_portfolio(),
 		);

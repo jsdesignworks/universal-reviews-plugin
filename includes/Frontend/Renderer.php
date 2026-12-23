@@ -69,9 +69,32 @@ class Renderer {
 		$avg     = isset( $summary['average'] ) ? $summary['average'] : null;
 		$count   = isset( $summary['eligible_count'] ) ? (int) $summary['eligible_count'] : 0;
 		$reviews_url = Resolver::testimonials_url();
+		$link_properties = (bool) $home;
+		$map = Builder::estate_map();
+		foreach ( $cards as $index => $card ) {
+			if ( empty( $card['body'] ) && ! empty( $card['id'] ) ) {
+				$row = Repository::public_review( (int) $card['id'] );
+				if ( $row ) {
+					$cards[ $index ] = Repository::public_card( $row, true, $map );
+				}
+			}
+		}
+		$page_url = $estate ? Display::estate_url( $estate ) : ( $reviews_url ? $reviews_url : home_url( '/' ) );
+		if ( ! $page_url ) {
+			$page_url = home_url( '/' );
+		}
 
 		ob_start();
 		include JSDWRH_PATH . 'templates/rail.php';
+		SchemaMarkup::print_graph(
+			SchemaMarkup::collection_graph(
+				$cards,
+				is_array( $summary ) ? $summary : array(),
+				$estate,
+				$page_url,
+				$home ? __( 'Guest reviews', 'jsdw-review-hub' ) : ( $estate ? $estate['display_name'] . ' ' . __( 'guest reviews', 'jsdw-review-hub' ) : __( 'Guest reviews', 'jsdw-review-hub' ) )
+			)
+		);
 		return (string) ob_get_clean();
 	}
 
@@ -116,7 +139,7 @@ class Renderer {
 
 		$query_args = array(
 			'limit' => (int) Settings::get( 'directory_per_page', 6 ),
-			'sort'  => isset( $_GET['sort'] ) ? sanitize_key( wp_unslash( $_GET['sort'] ) ) : 'newest',
+			'sort'  => Display::normalize_sort( isset( $_GET['sort'] ) ? wp_unslash( $_GET['sort'] ) : '' ),
 		);
 		if ( $selected ) {
 			$query_args['estate_id'] = (int) $selected['id'];
@@ -147,8 +170,42 @@ class Renderer {
 			$cards[] = Repository::public_card( $row, true, $map );
 		}
 
+		$featured_review = null;
+		if ( ! empty( $_GET['jsdwrh_review'] ) ) {
+			$featured_row = Repository::public_review( absint( $_GET['jsdwrh_review'] ) );
+			if ( $featured_row ) {
+				$featured_review = Repository::public_card( $featured_row, true, $map );
+			}
+		}
+
+		$filter_enabled = Display::property_filter_enabled( $args );
+		$pills_enabled  = Display::property_pills_enabled( $args );
+		$link_properties = ! Display::is_property_page();
+		$sort           = $query_args['sort'];
+		$summary        = $selected ? Repository::summary( 'estate', (int) $selected['id'] ) : Repository::summary( 'portfolio', 0 );
+		if ( ! $summary ) {
+			$summary = $all ? $all : array();
+		}
+		$page_url = Resolver::testimonials_url();
+		if ( ! $page_url ) {
+			$page_url = get_permalink() ? get_permalink() : home_url( '/' );
+		}
+
 		ob_start();
 		include JSDWRH_PATH . 'templates/directory.php';
+		$schema_cards = $cards;
+		if ( $featured_review ) {
+			array_unshift( $schema_cards, $featured_review );
+		}
+		SchemaMarkup::print_graph(
+			SchemaMarkup::collection_graph(
+				$schema_cards,
+				is_array( $summary ) ? $summary : array(),
+				$selected,
+				$page_url,
+				__( 'Guest reviews', 'jsdw-review-hub' )
+			)
+		);
 		return (string) ob_get_clean();
 	}
 

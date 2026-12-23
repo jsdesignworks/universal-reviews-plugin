@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Property filter defaults to a dropdown. Display settings can turn the property filter and property pills on or off.
+- Display settings include color controls for stars, titles, descriptions, and the rest of the review UI.
+- Default sort is direct bookings first by recent date, then other sources by recent date.
+- Existing installs receive the new defaults on upgrade without replacing stored reviews or page content.
+- Homepage and landing-page reviews link to the assigned property page. Property pages do not repeat that link.
+- Review lists and individual reviews use readable HTML plus Review and AggregateRating structured data.
+
 ## 1.1.0
 
 - Durable CSV and JSON review import with column mapping, property matching, held-row review, chunked commit, and owned batch rollback.

@@ -49,6 +49,7 @@ class Plugin {
 	public function boot() {
 		load_plugin_textdomain( 'jsdw-review-hub', false, dirname( JSDWRH_BASENAME ) . '/languages' );
 		Schema::maybe_upgrade();
+		Settings::maybe_migrate();
 		Capabilities::grant_admin();
 		$this->detect_clone();
 

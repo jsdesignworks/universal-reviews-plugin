@@ -78,6 +78,7 @@ class Assets {
 			array(),
 			JSDWRH_VERSION
 		);
+		wp_add_inline_style( 'jsdwrh-frontend', Display::inline_css() );
 		wp_enqueue_script(
 			'jsdwrh-frontend',
 			JSDWRH_URL . 'assets/js/frontend.js',
@@ -89,8 +90,10 @@ class Assets {
 			'jsdwrh-frontend',
 			'jsdwrhFront',
 			array(
-				'rest'  => esc_url_raw( rest_url( 'jsdwrh/v1' ) ),
-				'nonce' => wp_create_nonce( 'wp_rest' ),
+				'rest'            => esc_url_raw( rest_url( 'jsdwrh/v1' ) ),
+				'nonce'           => wp_create_nonce( 'wp_rest' ),
+				'defaultSort'     => Display::default_sort(),
+				'linkProperties'  => Display::is_property_page() ? 0 : 1,
 			)
 		);
 		self::$needed = true;

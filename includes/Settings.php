@@ -35,7 +35,25 @@ class Settings {
 			'property_limit'          => 10,
 			'directory_per_page'      => 6,
 			'property_dialog_page'    => 3,
-			'schema_enabled'          => 0,
+			'schema_enabled'          => 1,
+			'default_sort'            => 'direct',
+			'property_filter_enabled' => 1,
+			'property_pills_enabled'  => 0,
+			'color_stars'             => '#C6A76E',
+			'color_heading'           => '#162A49',
+			'color_title'             => '#162A49',
+			'color_description'       => '#24384C',
+			'color_label'             => '#735927',
+			'color_muted'             => '#3D5163',
+			'color_source'            => '#305E90',
+			'color_estate'            => '#735927',
+			'color_name'              => '#162A49',
+			'color_link'              => '#305E90',
+			'color_button_bg'         => '#132B47',
+			'color_button_text'       => '#FFFFFF',
+			'color_card_bg'           => '#FFFFFF',
+			'color_border'            => '#DFE5ED',
+			'color_surface'           => '#F1F2F3',
 			'direct_form_enabled'     => 1,
 			'notifications_enabled'   => 0,
 			'uninstall_delete_data'   => 0,
@@ -117,6 +135,51 @@ class Settings {
 	public static function maybe_seed() {
 		if ( false === get_option( self::OPTION, false ) ) {
 			add_option( self::OPTION, self::defaults(), '', false );
+		}
+	}
+
+	/**
+	 * Apply upgrade-safe display defaults on existing installs.
+	 *
+	 * File replacement does not re-run activation, so this runs on boot.
+	 */
+	public static function maybe_migrate() {
+		$current = (string) get_option( 'jsdwrh_plugin_version', '' );
+		if ( $current && version_compare( $current, '1.2.0', '>=' ) ) {
+			return;
+		}
+
+		$stored = get_option( self::OPTION, array() );
+		if ( ! is_array( $stored ) ) {
+			$stored = array();
+		}
+
+		$patch = array(
+			'default_sort'            => 'direct',
+			'property_filter_enabled' => 1,
+			'property_pills_enabled'  => 0,
+		);
+
+		if ( ! array_key_exists( 'schema_enabled', $stored ) || 0 === (int) $stored['schema_enabled'] ) {
+			$patch['schema_enabled'] = 1;
+		}
+
+		foreach ( self::defaults() as $key => $value ) {
+			if ( 0 === strpos( $key, 'color_' ) && ! array_key_exists( $key, $stored ) ) {
+				$patch[ $key ] = $value;
+			}
+		}
+
+		if ( false === get_option( self::OPTION, false ) ) {
+			self::maybe_seed();
+		} else {
+			self::update( $patch );
+		}
+
+		update_option( 'jsdwrh_plugin_version', defined( 'JSDWRH_VERSION' ) ? JSDWRH_VERSION : '1.2.0', false );
+
+		if ( class_exists( '\JSDW\ReviewHub\Summaries\Builder' ) ) {
+			\JSDW\ReviewHub\Summaries\Builder::rebuild_all();
 		}
 	}
 }
