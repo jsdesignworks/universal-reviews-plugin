@@ -215,6 +215,14 @@ class SchemaMarkup {
 		$avg   = isset( $summary['average'] ) ? $summary['average'] : null;
 		$scope = $estate ? (string) $estate['display_name'] : get_bloginfo( 'name' );
 		if ( $count && null !== $avg ) {
+			if ( \JSDW\ReviewHub\Frontend\Display::is_hospitality() && 1 === $count ) {
+				return sprintf(
+					/* translators: 1: property or site name 2: average rating */
+					__( '%1$s has 1 published guest review with an average rating of %2$s out of 5.', 'jsdw-review-hub' ),
+					$scope,
+					\JSDW\ReviewHub\Score::format( $avg )
+				);
+			}
 			return sprintf(
 				/* translators: 1: property or site name 2: review count 3: average rating */
 				__( '%1$s has %2$d published guest reviews with an average rating of %3$s out of 5.', 'jsdw-review-hub' ),

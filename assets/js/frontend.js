@@ -47,6 +47,7 @@
     var range = qs(root, '[data-jsdwrh-range]');
     var track = qs(root, '[data-jsdwrh-track]');
     var home = root.getAttribute('data-home') === '1';
+    var hospitality = root.getAttribute('data-presentation') === 'hospitality';
     var saved = 0;
 
     function step() {
@@ -70,6 +71,16 @@
       if (n <= vis) {
         if (prev) prev.style.display = 'none';
         if (next) next.style.display = 'none';
+      }
+      if (hospitality) {
+        var canScroll = rail.scrollWidth > rail.clientWidth + 2;
+        if (range) range.hidden = !canScroll;
+        if (track && track.parentElement) track.parentElement.hidden = !canScroll;
+        var bottom = range ? range.parentElement : (track ? track.parentElement.parentElement : null);
+        if (bottom) {
+          var controls = Array.prototype.slice.call(bottom.children).filter(function (el) { return !el.hidden; });
+          bottom.hidden = controls.length === 0;
+        }
       }
     }
     function move(dir) {
@@ -332,7 +343,8 @@
             state.items.forEach(function (item) { results.appendChild(cardEl(item, false)); });
           }
           var count = qs(dialog, '[data-jsdwrh-count]');
-          count.textContent = 'Showing ' + state.items.length + ' of ' + state.total + ' reviews for ' + (root.getAttribute('data-estate-name') || '');
+          var reviewWord = (root.getAttribute('data-presentation') === 'hospitality' && Number(state.total) === 1) ? 'review' : 'reviews';
+          count.textContent = 'Showing ' + state.items.length + ' of ' + state.total + ' ' + reviewWord + ' for ' + (root.getAttribute('data-estate-name') || '');
           var more = qs(dialog, '[data-jsdwrh-more]');
           more.innerHTML = '';
           if (state.cursor) {

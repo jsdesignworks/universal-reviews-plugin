@@ -5,6 +5,9 @@
 .jsdwrh-hospitality h3{text-transform:none;letter-spacing:0;font-weight:600}
 .jsdwrh-hospitality .jsdwrh-label{font-size:1.15rem;letter-spacing:0;font-weight:600;text-transform:none}
 .jsdwrh-hospitality .jsdwrh-rail .jsdwrh-card p{display:block;overflow:visible;-webkit-line-clamp:unset}
+.jsdwrh-hospitality.jsdwrh-strip:not(.jsdwrh-portfolio) .jsdwrh-rail:has(> .jsdwrh-card:only-child) > .jsdwrh-card{flex:1 1 100%;flex-basis:100%;max-width:100%}
+.jsdwrh-hospitality .jsdwrh-bottom[hidden],
+.jsdwrh-hospitality .jsdwrh-bottom [hidden]{display:none!important}
 .jsdwrh-hospitality .jsdwrh-rail .jsdwrh-stay-body.is-clamped p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .jsdwrh-stay-intro{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(220px,.7fr);gap:28px;align-items:center;margin:0 0 22px;padding:22px 24px;border-radius:22px;background:rgba(255,255,255,.72)}
 .jsdwrh-stay-intro-copy p{margin:10px 0 0;max-width:38rem}

@@ -384,6 +384,18 @@ class Display {
 	}
 
 	/**
+	 * Count plus review or reviews. Hospitality uses the singular for one review.
+	 *
+	 * @param int $count Review count.
+	 * @return string
+	 */
+	public static function review_count_label( $count ) {
+		$count = (int) $count;
+		$noun  = ( self::is_hospitality() && 1 === $count ) ? __( 'review', 'jsdw-review-hub' ) : __( 'reviews', 'jsdw-review-hub' );
+		return self::format_count( $count ) . ' ' . $noun;
+	}
+
+	/**
 	 * Guest-facing sort label.
 	 *
 	 * @param string $sort Sort key.

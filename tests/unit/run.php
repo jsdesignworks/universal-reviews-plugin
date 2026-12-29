@@ -204,7 +204,13 @@ jsdwrh_assert( false !== strpos( $renderer_src, "__( 'Guest reviews', 'jsdw-revi
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'View more', 'jsdw-review-hub' )" ), 'classic property rails keep View more' );
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'All reviews', 'jsdw-review-hub' )" ), 'hospitality property rails use All reviews' );
 jsdwrh_assert( false !== strpos( $frontend_js, 'needsMore' ) && false !== strpos( $frontend_js, 'hideUnknown' ), 'hospitality script hides unknown sources and limits Read more' );
-jsdwrh_assert( false !== strpos( $plugin_main, '1.3.4' ), 'plugin version is 1.3.4' );
+jsdwrh_assert( false !== strpos( $plugin_main, '1.3.5' ), 'plugin version is 1.3.5' );
+$schema_src = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/Frontend/SchemaMarkup.php' );
+jsdwrh_assert( false !== strpos( $hospitality_css, ':only-child' ) && false !== strpos( $hospitality_css, 'flex-basis:100%' ), 'a single hospitality property review uses the rail width' );
+jsdwrh_assert( false !== strpos( $rail_tpl, 'single_property_review' ) && false !== strpos( $rail_tpl, 'review_count_label' ), 'hospitality property rails hide All reviews for one review and can print a singular count' );
+jsdwrh_assert( false !== strpos( $schema_src, '1 published guest review with' ) && false !== strpos( $schema_src, 'published guest reviews with' ), 'hospitality schema uses review for a count of 1 and keeps the plural sentence' );
+jsdwrh_assert( false !== strpos( $frontend_js, 'range.hidden = !canScroll' ) && false !== strpos( $frontend_js, "reviewWord" ), 'hospitality rails hide scroll chrome when the rail cannot scroll' );
+jsdwrh_assert( false !== strpos( $frontend_css, 'flex:0 0 calc((100% - 14px)/2)' ), 'classic rails keep the two-card width' );
 jsdwrh_assert( false !== strpos( $hospitality_dir, 'name="source"' ) && false !== strpos( $hospitality_dir, 'All sources' ), 'hospitality directory includes a source filter' );
 jsdwrh_assert( false !== strpos( $hospitality_dir, 'public_sorts()' ) && false === strpos( $hospitality_dir, 'Direct reviews first' ), 'hospitality directory sort omits Direct reviews first' );
 jsdwrh_assert( false !== strpos( $display_src, "return 'newest';" ) && false !== strpos( $display_src, 'function public_sources' ), 'hospitality sort defaults to newest and public sources put Direct first' );

@@ -26,6 +26,10 @@ $dialog_id = $uid . '-dialog';
 $detail_id = $uid . '-detail';
 $link_properties = ! empty( $link_properties );
 $default_sort = \JSDW\ReviewHub\Frontend\Display::default_sort();
+$hospitality_count_label = \JSDW\ReviewHub\Frontend\Display::is_hospitality()
+	? \JSDW\ReviewHub\Frontend\Display::review_count_label( $count )
+	: '';
+$single_property_review = \JSDW\ReviewHub\Frontend\Display::is_hospitality() && ! $home && 1 === count( $cards );
 $dialog_sources = \JSDW\ReviewHub\Frontend\Display::is_hospitality()
 	? \JSDW\ReviewHub\Frontend\Display::public_sources( $estate ? (int) $estate['id'] : 0 )
 	: \JSDW\ReviewHub\Persistence\Repository::sources( $estate ? (int) $estate['id'] : 0 );
@@ -37,7 +41,7 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 			<div class="jsdwrh-label"><?php echo esc_html( $label ); ?></div>
 			<h2 class="jsdwrh-heading"><?php echo esc_html( $title ); ?></h2>
 			<?php if ( $count && null !== $avg ) : ?>
-				<div class="jsdwrh-summary"><?php echo \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? \JSDW\ReviewHub\Frontend\Renderer::stars( $avg ) : '<span aria-hidden="true">★</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <b><?php echo esc_html( \JSDW\ReviewHub\Score::format( $avg ) ); ?></b> / 5 · <?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? \JSDW\ReviewHub\Frontend\Display::format_count( $count ) : (string) $count ); ?> <?php echo esc_html__( 'reviews', 'jsdw-review-hub' ); ?></div>
+				<div class="jsdwrh-summary"><?php echo \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? \JSDW\ReviewHub\Frontend\Renderer::stars( $avg ) : '<span aria-hidden="true">★</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <b><?php echo esc_html( \JSDW\ReviewHub\Score::format( $avg ) ); ?></b> / 5 · <?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? $hospitality_count_label : (string) $count . ' ' . __( 'reviews', 'jsdw-review-hub' ) ); ?></div>
 			<?php endif; ?>
 			<p class="jsdwrh-aeo-summary"><?php echo esc_html( $summary_text ); ?></p>
 		</div>
@@ -69,7 +73,7 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 		<div class="jsdwrh-track" aria-hidden="true"><div data-jsdwrh-track></div></div>
 		<?php if ( $home && $reviews_url ) : ?>
 			<a class="jsdwrh-primary" href="<?php echo esc_url( $reviews_url ); ?>"><?php echo esc_html__( 'Read more', 'jsdw-review-hub' ); ?></a>
-		<?php elseif ( ! $home ) : ?>
+		<?php elseif ( ! $home && empty( $single_property_review ) ) : ?>
 			<button type="button" class="jsdwrh-primary" data-jsdwrh-view aria-haspopup="dialog"><?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? __( 'All reviews', 'jsdw-review-hub' ) : __( 'View more', 'jsdw-review-hub' ) ); ?></button>
 			<?php if ( $reviews_url ) : ?>
 			<noscript>
@@ -98,7 +102,7 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 			<div class="jsdwrh-label"><?php echo esc_html__( 'All guest reviews', 'jsdw-review-hub' ); ?></div>
 			<h2 id="<?php echo esc_attr( $uid ); ?>-title"><?php echo esc_html( $estate['display_name'] ); ?></h2>
 			<?php if ( $count && null !== $avg ) : ?>
-				<div class="jsdwrh-summary"><?php echo \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? \JSDW\ReviewHub\Frontend\Renderer::stars( $avg ) : '<span aria-hidden="true">★</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <b><?php echo esc_html( \JSDW\ReviewHub\Score::format( $avg ) ); ?></b> / 5 · <?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? \JSDW\ReviewHub\Frontend\Display::format_count( $count ) : (string) $count ); ?> <?php echo esc_html__( 'reviews', 'jsdw-review-hub' ); ?></div>
+				<div class="jsdwrh-summary"><?php echo \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? \JSDW\ReviewHub\Frontend\Renderer::stars( $avg ) : '<span aria-hidden="true">★</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> <b><?php echo esc_html( \JSDW\ReviewHub\Score::format( $avg ) ); ?></b> / 5 · <?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? $hospitality_count_label : (string) $count . ' ' . __( 'reviews', 'jsdw-review-hub' ) ); ?></div>
 			<?php endif; ?>
 		</div>
 		<button type="button" class="jsdwrh-dismiss" data-jsdwrh-close aria-label="<?php echo esc_attr__( 'Close reviews', 'jsdw-review-hub' ); ?>">

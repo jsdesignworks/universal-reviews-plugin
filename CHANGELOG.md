@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.5
+
+- A hospitality property rail with one review uses the available width, and hides the range, progress track, and All reviews when there is nothing to scroll.
+- Hospitality property rails and their dialogs say review when the count is 1.
+
 ## 1.3.4
 
 - Hospitality testimonials and property review dialogs can filter by source. Direct is listed first when Direct reviews exist, and Direct is no longer a sort option.
