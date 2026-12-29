@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- Property and homepage rails rebuild public cards from current review rows so site filters, including hidden unknown sources, apply to cached rail payloads.
+
 ## 1.3.1
 
 - Hospitality mobile toolbar keeps search full width above the Filters button and sort control.

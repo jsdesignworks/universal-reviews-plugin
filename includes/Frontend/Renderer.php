@@ -75,11 +75,13 @@ class Renderer {
 		$link_properties = (bool) $home;
 		$map = Builder::estate_map();
 		foreach ( $cards as $index => $card ) {
-			if ( empty( $card['body'] ) && ! empty( $card['id'] ) ) {
-				$row = Repository::public_review( (int) $card['id'] );
-				if ( $row ) {
-					$cards[ $index ] = Repository::public_card( $row, true, $map );
-				}
+			if ( empty( $card['id'] ) ) {
+				continue;
+			}
+			// Cached rail payloads can predate site filters such as hidden unknown sources.
+			$row = Repository::public_review( (int) $card['id'] );
+			if ( $row ) {
+				$cards[ $index ] = Repository::public_card( $row, true, $map );
 			}
 		}
 		$page_url = $estate ? Display::estate_url( $estate ) : ( $reviews_url ? $reviews_url : home_url( '/' ) );
