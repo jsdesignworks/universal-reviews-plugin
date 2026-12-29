@@ -79,6 +79,14 @@ class Assets {
 			JSDWRH_VERSION
 		);
 		wp_add_inline_style( 'jsdwrh-frontend', Display::inline_css() );
+		if ( Display::is_hospitality() ) {
+			wp_enqueue_style(
+				'jsdwrh-hospitality',
+				JSDWRH_URL . 'assets/css/hospitality.css',
+				array( 'jsdwrh-frontend' ),
+				JSDWRH_VERSION
+			);
+		}
 		wp_enqueue_script(
 			'jsdwrh-frontend',
 			JSDWRH_URL . 'assets/js/frontend.js',
@@ -94,6 +102,8 @@ class Assets {
 				'nonce'           => wp_create_nonce( 'wp_rest' ),
 				'defaultSort'     => Display::default_sort(),
 				'linkProperties'  => Display::is_property_page() ? 0 : 1,
+				'presentation'    => Display::presentation(),
+				'hideUnknown'     => Display::hide_unknown_source() ? 1 : 0,
 			)
 		);
 		self::$needed = true;

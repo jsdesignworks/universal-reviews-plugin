@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Adds an optional hospitality presentation. Classic markup, default sort, and directory page size stay unchanged unless a site opts in.
+- Directory requests accept `limit` or `per_page`. Interactive filters debounce search, ignore stale responses, and keep a no-JavaScript submit button.
+- Public cards can include a property image and neighborhood when a site supplies them. Unknown sources stay hidden only when a site asks.
+- Opted-out properties stay out of public filters, rails, and review queries.
+
 ## 1.2.0
 
 - Property filter defaults to a dropdown. Display settings can turn the property filter and property pills on or off.

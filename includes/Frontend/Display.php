@@ -285,4 +285,89 @@ class Display {
 		}
 		return null;
 	}
+
+	/**
+	 * Presentation preset. Classic stays the default for every install.
+	 *
+	 * @return string
+	 */
+	public static function presentation() {
+		$preset = sanitize_key( (string) apply_filters( 'jsdwrh_presentation', 'classic' ) );
+		return 'hospitality' === $preset ? 'hospitality' : 'classic';
+	}
+
+	/**
+	 * Whether the hospitality presentation is active.
+	 *
+	 * @return bool
+	 */
+	public static function is_hospitality() {
+		return 'hospitality' === self::presentation();
+	}
+
+	/**
+	 * Directory page size. Default remains the stored setting.
+	 *
+	 * @param int $requested Optional shortcode override.
+	 * @return int
+	 */
+	public static function directory_per_page( $requested = 0 ) {
+		$stored = (int) Settings::get( 'directory_per_page', 6 );
+		$size   = $requested > 0 ? (int) $requested : $stored;
+		$size   = (int) apply_filters( 'jsdwrh_directory_per_page', $size );
+		return max( 1, min( 24, $size ) );
+	}
+
+	/**
+	 * Hide an unknown source label when a site asks for that.
+	 *
+	 * @return bool
+	 */
+	public static function hide_unknown_source() {
+		return (bool) apply_filters( 'jsdwrh_hide_unknown_source', false );
+	}
+
+	/**
+	 * Format a public count with thousands separators.
+	 *
+	 * @param int $count Count.
+	 * @return string
+	 */
+	public static function format_count( $count ) {
+		return number_format_i18n( (int) $count );
+	}
+
+	/**
+	 * Guest-facing sort label.
+	 *
+	 * @param string $sort Sort key.
+	 * @return string
+	 */
+	public static function sort_label( $sort ) {
+		$labels = array(
+			'direct'  => __( 'Direct reviews first', 'jsdw-review-hub' ),
+			'newest'  => __( 'Most recent', 'jsdw-review-hub' ),
+			'oldest'  => __( 'Oldest first', 'jsdw-review-hub' ),
+			'highest' => __( 'Highest rated', 'jsdw-review-hub' ),
+			'lowest'  => __( 'Lowest rated', 'jsdw-review-hub' ),
+		);
+		return isset( $labels[ $sort ] ) ? $labels[ $sort ] : $labels['newest'];
+	}
+
+	/**
+	 * Whether an estate is opted out of public review surfaces.
+	 *
+	 * @param array|null $estate Estate row.
+	 * @return bool
+	 */
+	public static function estate_opted_out( $estate ) {
+		if ( ! is_array( $estate ) ) {
+			return false;
+		}
+		if ( ! empty( $estate['opt_out'] ) ) {
+			return true;
+		}
+		$opt_out = array_map( 'intval', (array) Settings::get( 'opt_out_estates', array() ) );
+		return in_array( (int) $estate['id'], $opt_out, true );
+	}
 }

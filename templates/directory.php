@@ -22,7 +22,7 @@ $pills_enabled   = ! empty( $pills_enabled );
 $link_properties = ! empty( $link_properties );
 $summary_text    = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( is_array( $summary ) ? $summary : array(), $selected );
 ?>
-<section class="jsdwrh-root jsdwrh-directory" id="<?php echo esc_attr( $uid ); ?>" data-jsdwrh-directory data-next="<?php echo esc_attr( $result['next'] ); ?>" data-total="<?php echo esc_attr( (string) (int) $result['total'] ); ?>" data-property="<?php echo $selected ? esc_attr( $selected['public_slug'] ) : ''; ?>" data-link-properties="<?php echo $link_properties ? '1' : '0'; ?>">
+<section class="jsdwrh-root jsdwrh-directory" id="<?php echo esc_attr( $uid ); ?>" data-jsdwrh-directory data-presentation="classic" data-limit="<?php echo esc_attr( (string) ( isset( $per_page ) ? (int) $per_page : 6 ) ); ?>" data-next="<?php echo esc_attr( $result['next'] ); ?>" data-total="<?php echo esc_attr( (string) (int) $result['total'] ); ?>" data-property="<?php echo $selected ? esc_attr( $selected['public_slug'] ) : ''; ?>" data-link-properties="<?php echo $link_properties ? '1' : '0'; ?>">
 	<div class="jsdwrh-directory-intro">
 		<div class="jsdwrh-label"><?php echo esc_html__( 'Testimonials', 'jsdw-review-hub' ); ?></div>
 		<h1 class="jsdwrh-heading"><?php echo esc_html( sprintf( /* translators: %d count */ _n( '%d guest review', '%d guest reviews', $all_count, 'jsdw-review-hub' ), $all_count ) ); ?></h1>

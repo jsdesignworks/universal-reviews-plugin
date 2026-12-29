@@ -53,6 +53,9 @@ class Renderer {
 			if ( ! $estate ) {
 				return self::empty_state( __( 'Reviews are not available for this property.', 'jsdw-review-hub' ) );
 			}
+			if ( Display::estate_opted_out( $estate ) ) {
+				return '';
+			}
 			$scope_type = $unit ? 'unit' : 'estate';
 			$scope_id   = $unit ? (int) $unit['id'] : (int) $estate['id'];
 			$payload    = Repository::rail( $scope_type, $scope_id, 'property' );
@@ -118,9 +121,23 @@ class Renderer {
 		}
 		$all_count   = $all ? (int) $all['button_count'] : 0;
 		$estate_sums = Repository::summaries_by_type( 'directory_estate' );
+		$public_estates = array();
 		foreach ( $estates as $estate ) {
+			if ( Display::estate_opted_out( $estate ) ) {
+				continue;
+			}
 			$sum = isset( $estate_sums[ (int) $estate['id'] ] ) ? $estate_sums[ (int) $estate['id'] ] : null;
 			$counts[ (int) $estate['id'] ] = $sum ? (int) $sum['button_count'] : 0;
+			$public_estates[] = $estate;
+		}
+		$estates = $public_estates;
+		if ( Display::is_hospitality() ) {
+			usort(
+				$estates,
+				static function ( $left, $right ) {
+					return strcasecmp( (string) $left['display_name'], (string) $right['display_name'] );
+				}
+			);
 		}
 
 		$selected_slug = '';
@@ -132,13 +149,15 @@ class Renderer {
 		$selected      = null;
 		if ( $selected_slug ) {
 			$selected = Repository::estate_by_any( $selected_slug );
-			if ( ! $selected ) {
+			if ( ! $selected || Display::estate_opted_out( $selected ) ) {
+				$selected      = null;
 				$selected_slug = '';
 			}
 		}
 
+		$requested_page = isset( $args['per_page'] ) ? (int) $args['per_page'] : 0;
 		$query_args = array(
-			'limit' => (int) Settings::get( 'directory_per_page', 6 ),
+			'limit' => Display::directory_per_page( $requested_page ),
 			'sort'  => Display::normalize_sort( isset( $_GET['sort'] ) ? wp_unslash( $_GET['sort'] ) : '' ),
 		);
 		if ( $selected ) {
@@ -182,6 +201,9 @@ class Renderer {
 		$pills_enabled  = Display::property_pills_enabled( $args );
 		$link_properties = ! Display::is_property_page();
 		$sort           = $query_args['sort'];
+		$per_page       = (int) $query_args['limit'];
+		$presentation   = Display::presentation();
+		$show_intro     = (bool) apply_filters( 'jsdwrh_directory_show_intro', true );
 		$summary        = $selected ? Repository::summary( 'estate', (int) $selected['id'] ) : Repository::summary( 'portfolio', 0 );
 		if ( ! $summary ) {
 			$summary = $all ? $all : array();
@@ -192,7 +214,8 @@ class Renderer {
 		}
 
 		ob_start();
-		include JSDWRH_PATH . 'templates/directory.php';
+		$directory_template = Display::is_hospitality() ? 'templates/directory-hospitality.php' : 'templates/directory.php';
+		include JSDWRH_PATH . $directory_template;
 		$schema_cards = $cards;
 		if ( $featured_review ) {
 			array_unshift( $schema_cards, $featured_review );
@@ -286,9 +309,13 @@ class Renderer {
 		if ( null === $rating ) {
 			return '';
 		}
+		$label = sprintf( /* translators: %s rating */ __( '%s out of 5 stars', 'jsdw-review-hub' ), (string) $rating );
+		if ( Display::is_hospitality() ) {
+			$pct = max( 0, min( 100, ( (float) $rating / 5 ) * 100 ) );
+			return '<span class="jsdwrh-stars jsdwrh-stars--meter" role="img" aria-label="' . esc_attr( $label ) . '"><span class="jsdwrh-stars-track" aria-hidden="true"><span class="jsdwrh-stars-fill" style="width:' . esc_attr( (string) round( $pct, 2 ) ) . '%"></span></span></span>';
+		}
 		$full = (int) round( (float) $rating );
 		$full = max( 0, min( 5, $full ) );
-		$label = sprintf( /* translators: %s rating */ __( '%s out of 5', 'jsdw-review-hub' ), (string) $rating );
 		return '<span class="jsdwrh-stars" aria-label="' . esc_attr( $label ) . '">' . str_repeat( '★', $full ) . str_repeat( '☆', 5 - $full ) . '</span>';
 	}
 }

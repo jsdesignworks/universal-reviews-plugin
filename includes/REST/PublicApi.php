@@ -72,8 +72,12 @@ class PublicApi {
 	 */
 	public static function collection( $request ) {
 		$sort = \JSDW\ReviewHub\Frontend\Display::normalize_sort( (string) $request->get_param( 'sort' ) );
+		$limit_param = $request->get_param( 'limit' );
+		if ( null === $limit_param || '' === $limit_param ) {
+			$limit_param = $request->get_param( 'per_page' );
+		}
 		$args = array(
-			'limit'  => max( 1, min( 24, (int) ( $request->get_param( 'limit' ) ?: 6 ) ) ),
+			'limit'  => max( 1, min( 24, (int) ( $limit_param ?: 6 ) ) ),
 			'sort'   => $sort,
 			'cursor' => sanitize_text_field( (string) $request->get_param( 'cursor' ) ),
 			'search' => substr( sanitize_text_field( (string) $request->get_param( 'search' ) ), 0, 80 ),
@@ -84,7 +88,7 @@ class PublicApi {
 		$property_param = $request->get_param( 'jsdwrh_property' ) ? $request->get_param( 'jsdwrh_property' ) : $request->get_param( 'property' );
 		if ( $property_param ) {
 			$estate = Repository::estate_by_any( sanitize_title( $property_param ) );
-			if ( ! $estate || (int) $estate['active'] !== 1 ) {
+			if ( ! $estate || (int) $estate['active'] !== 1 || \JSDW\ReviewHub\Frontend\Display::estate_opted_out( $estate ) ) {
 				return new \WP_REST_Response( array( 'items' => array(), 'total' => 0, 'next' => '' ), 200 );
 			}
 			$args['estate_id'] = (int) $estate['id'];
@@ -148,7 +152,12 @@ class PublicApi {
 		if ( ! $row ) {
 			return new \WP_Error( 'jsdwrh_not_found', 'Review not found.', array( 'status' => 404 ) );
 		}
-		return new \WP_REST_Response( Repository::public_card( $row, true, Builder::estate_map() ), 200 );
+		$map    = Builder::estate_map();
+		$estate = isset( $map[ (int) $row['estate_id'] ] ) ? $map[ (int) $row['estate_id'] ] : null;
+		if ( $estate && ( ! (int) $estate['active'] || (int) $estate['retired'] || \JSDW\ReviewHub\Frontend\Display::estate_opted_out( $estate ) ) ) {
+			return new \WP_Error( 'jsdwrh_not_found', 'Review not found.', array( 'status' => 404 ) );
+		}
+		return new \WP_REST_Response( Repository::public_card( $row, true, $map ), 200 );
 	}
 
 	/**
@@ -160,6 +169,10 @@ class PublicApi {
 	public static function summary( $request ) {
 		$estate_id = absint( $request->get_param( 'estate_id' ) );
 		if ( $estate_id ) {
+			$estate = Repository::estate_by_any( (string) $estate_id );
+			if ( $estate && \JSDW\ReviewHub\Frontend\Display::estate_opted_out( $estate ) ) {
+				return new \WP_REST_Response( array( 'average' => null, 'count' => 0 ), 200 );
+			}
 			$summary = Repository::summary( 'estate', $estate_id );
 		} else {
 			$summary = Repository::summary( 'portfolio', 0 );

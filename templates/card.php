@@ -21,6 +21,10 @@ $property_url = ! empty( $card['property_url'] ) ? (string) $card['property_url'
 $can_link    = ! empty( $link_properties ) && $property_url;
 $body_text   = ! empty( $show_full ) ? ( $card['body'] ? $card['body'] : $card['excerpt'] ) : ( $card['body'] ? $card['body'] : $card['excerpt'] );
 $review_url  = ! empty( $card['review_url'] ) ? (string) $card['review_url'] : \JSDW\ReviewHub\Frontend\Display::review_url( $review_id );
+if ( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ) {
+	include JSDWRH_PATH . 'templates/card-hospitality.php';
+	return;
+}
 ?>
 <article class="jsdwrh-card" id="review-<?php echo esc_attr( (string) $review_id ); ?>" itemscope itemtype="https://schema.org/Review">
 	<meta itemprop="url" content="<?php echo esc_url( $review_url ); ?>">

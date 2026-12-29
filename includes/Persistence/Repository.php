@@ -41,6 +41,21 @@ class Repository {
 	}
 
 	/**
+	 * Estate IDs hidden from public review queries.
+	 *
+	 * @return int[]
+	 */
+	public static function opted_out_estate_ids() {
+		$ids = array();
+		foreach ( self::estates( true ) as $estate ) {
+			if ( \JSDW\ReviewHub\Frontend\Display::estate_opted_out( $estate ) ) {
+				$ids[] = (int) $estate['id'];
+			}
+		}
+		return $ids;
+	}
+
+	/**
 	 * Estate by slug, key, or ID.
 	 *
 	 * @param string $value Identifier.
@@ -163,6 +178,10 @@ class Repository {
 		if ( ! empty( $row['expires_at'] ) && $row['expires_at'] < Clock::utc_now() ) {
 			return null;
 		}
+		$estate = self::estate_by_any( (string) (int) $row['estate_id'] );
+		if ( $estate && \JSDW\ReviewHub\Frontend\Display::estate_opted_out( $estate ) ) {
+			return null;
+		}
 		return $row;
 	}
 
@@ -180,8 +199,21 @@ class Repository {
 		$params = array( Clock::utc_now() );
 
 		if ( ! empty( $args['estate_id'] ) ) {
+			$estate = self::estate_by_any( (string) (int) $args['estate_id'] );
+			if ( $estate && \JSDW\ReviewHub\Frontend\Display::estate_opted_out( $estate ) ) {
+				return array(
+					'items' => array(),
+					'next'  => '',
+					'total' => 0,
+				);
+			}
 			$where[]  = 'estate_id = %d';
 			$params[] = (int) $args['estate_id'];
+		} else {
+			$blocked = self::opted_out_estate_ids();
+			if ( $blocked ) {
+				$where[] = 'estate_id NOT IN (' . implode( ',', $blocked ) . ')';
+			}
 		}
 		if ( isset( $args['unit_id'] ) && '' !== $args['unit_id'] && null !== $args['unit_id'] ) {
 			$where[]  = 'unit_id = %d';
@@ -361,7 +393,12 @@ class Repository {
 		$estate_name = $estate ? $estate['display_name'] : '';
 		$body        = (string) $row['body'];
 		$property_url = $estate ? \JSDW\ReviewHub\Frontend\Display::estate_url( $estate ) : '';
-		return array(
+		$source      = (string) $row['origin_source'];
+		$source_label = self::source_label( $source );
+		if ( \JSDW\ReviewHub\Frontend\Display::hide_unknown_source() && ( '' === $source || 'unknown' === $source ) ) {
+			$source_label = '';
+		}
+		$card = array(
 			'id'            => (int) $row['id'],
 			'estate_id'     => (int) $row['estate_id'],
 			'unit_id'       => (int) $row['unit_id'],
@@ -373,15 +410,27 @@ class Repository {
 			'initials'      => Text::initials( $row['display_name'] ),
 			'review_date'   => $row['review_date'],
 			'date_label'    => Text::month_year( $row['review_date'], $row['date_precision'] ),
-			'source'        => $row['origin_source'],
-			'source_label'  => self::source_label( $row['origin_source'] ),
+			'source'        => $source,
+			'source_label'  => $source_label,
 			'rating'        => null !== $row['stars_normalized'] ? (float) $row['stars_normalized'] : null,
 			'title'         => $row['title'],
 			'excerpt'       => Text::excerpt( $body ),
 			'body'          => $full ? $body : '',
 			'occasion'      => $row['occasion'],
 			'experience'    => $row['experience_type'],
+			'image_url'     => '',
+			'image_alt'     => '',
+			'neighborhood'  => '',
+			'body_length'   => function_exists( 'mb_strlen' ) ? mb_strlen( $body ) : strlen( $body ),
 		);
+		/**
+		 * Allow a site integration to add public card fields such as a property image.
+		 *
+		 * @param array      $card   Public card.
+		 * @param array      $row    Review row.
+		 * @param array|null $estate Estate row.
+		 */
+		return apply_filters( 'jsdwrh_public_card', $card, $row, $estate );
 	}
 
 	/**
