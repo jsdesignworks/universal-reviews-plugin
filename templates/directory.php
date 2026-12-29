@@ -103,6 +103,7 @@ $summary_text    = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description
 				<select id="<?php echo esc_attr( $uid ); ?>-src" name="source">
 					<option value=""><?php echo esc_html__( 'All sources', 'jsdw-review-hub' ); ?></option>
 					<?php foreach ( array( 'google' => 'Google', 'airbnb' => 'Airbnb', 'vrbo' => 'Vrbo', 'direct' => 'Direct', 'unknown' => 'Unknown' ) as $key => $label ) : ?>
+						<?php if ( \JSDW\ReviewHub\Frontend\Display::hide_unknown_source() && 'unknown' === $key ) { continue; } ?>
 						<option value="<?php echo esc_attr( $key ); ?>" <?php selected( isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : '', $key ); ?>><?php echo esc_html( $label ); ?></option>
 					<?php endforeach; ?>
 				</select>

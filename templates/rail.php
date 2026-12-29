@@ -122,6 +122,7 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 				<select id="<?php echo esc_attr( $uid ); ?>-src" name="source">
 					<option value=""><?php echo esc_html__( 'All sources', 'jsdw-review-hub' ); ?></option>
 					<?php foreach ( \JSDW\ReviewHub\Persistence\Repository::sources( (int) $estate['id'] ) as $source_key ) : ?>
+						<?php if ( \JSDW\ReviewHub\Frontend\Display::hide_unknown_source() && 'unknown' === $source_key ) { continue; } ?>
 						<option value="<?php echo esc_attr( $source_key ); ?>"><?php echo esc_html( \JSDW\ReviewHub\Persistence\Repository::source_label( $source_key ) ); ?></option>
 					<?php endforeach; ?>
 				</select>

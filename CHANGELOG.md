@@ -3,6 +3,7 @@
 ## 1.3.2
 
 - Property and homepage rails rebuild public cards from current review rows so site filters, including hidden unknown sources, apply to cached rail payloads.
+- When a site hides unknown sources, the Unknown option is also omitted from source filters.
 
 ## 1.3.1
 
