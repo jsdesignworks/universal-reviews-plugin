@@ -3,7 +3,7 @@
  * Plugin Name:       JSDW Review Hub
  * Plugin URI:        https://jsdesignworks.com
  * Description:       Reusable guest review hub for WordPress sites. Read-only OwnerRez and Guesty adapters, mapping wizard, and scoped review displays.
- * Version:           1.3.2
+ * Version:           1.3.3
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            JS Design Works, LLC
@@ -25,7 +25,7 @@ if ( defined( 'JSDWRH_LOADED' ) ) {
 }
 
 define( 'JSDWRH_LOADED', true );
-define( 'JSDWRH_VERSION', '1.3.2' );
+define( 'JSDWRH_VERSION', '1.3.3' );
 define( 'JSDWRH_DB_VERSION', '1.2.0' );
 define( 'JSDWRH_FILE', __FILE__ );
 define( 'JSDWRH_PATH', plugin_dir_path( __FILE__ ) );

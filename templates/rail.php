@@ -67,10 +67,10 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 		<?php if ( $home && $reviews_url ) : ?>
 			<a class="jsdwrh-primary" href="<?php echo esc_url( $reviews_url ); ?>"><?php echo esc_html__( 'Read more', 'jsdw-review-hub' ); ?></a>
 		<?php elseif ( ! $home ) : ?>
-			<button type="button" class="jsdwrh-primary" data-jsdwrh-view aria-haspopup="dialog"><?php echo esc_html__( 'View more', 'jsdw-review-hub' ); ?></button>
+			<button type="button" class="jsdwrh-primary" data-jsdwrh-view aria-haspopup="dialog"><?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? __( 'All reviews', 'jsdw-review-hub' ) : __( 'View more', 'jsdw-review-hub' ) ); ?></button>
 			<?php if ( $reviews_url ) : ?>
 			<noscript>
-				<a class="jsdwrh-primary" href="<?php echo esc_url( add_query_arg( 'jsdwrh_property', $estate ? $estate['public_slug'] : '', $reviews_url ) ); ?>"><?php echo esc_html__( 'View more', 'jsdw-review-hub' ); ?></a>
+				<a class="jsdwrh-primary" href="<?php echo esc_url( add_query_arg( 'jsdwrh_property', $estate ? $estate['public_slug'] : '', $reviews_url ) ); ?>"><?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? __( 'All reviews', 'jsdw-review-hub' ) : __( 'View more', 'jsdw-review-hub' ) ); ?></a>
 			</noscript>
 			<?php endif; ?>
 		<?php endif; ?>
@@ -89,7 +89,7 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 </dialog>
 <?php endif; ?>
 <?php if ( ! $home && $estate ) : ?>
-<dialog class="jsdwrh-root jsdwrh-dialog" id="<?php echo esc_attr( $dialog_id ); ?>" data-jsdwrh-dialog aria-labelledby="<?php echo esc_attr( $uid ); ?>-title">
+<dialog class="jsdwrh-root jsdwrh-dialog<?php echo \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? ' jsdwrh-hospitality' : ''; ?>" id="<?php echo esc_attr( $dialog_id ); ?>" data-jsdwrh-dialog aria-labelledby="<?php echo esc_attr( $uid ); ?>-title">
 	<div class="jsdwrh-dialog-top">
 		<div>
 			<div class="jsdwrh-label"><?php echo esc_html__( 'All guest reviews', 'jsdw-review-hub' ); ?></div>

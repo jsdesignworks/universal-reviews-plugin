@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3
+
+- Hospitality rails keep the property name in its own capitalization, show more of each review, and offer Read more only when the review is longer.
+- When a site hides unknown sources, the public reviews REST filter list also omits Unknown.
+
 ## 1.3.2
 
 - Property and homepage rails rebuild public cards from current review rows so site filters, including hidden unknown sources, apply to cached rail payloads.

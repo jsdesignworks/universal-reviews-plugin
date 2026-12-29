@@ -120,6 +120,9 @@ class PublicApi {
 		$estate_id = isset( $args['estate_id'] ) ? (int) $args['estate_id'] : 0;
 		$sources   = array();
 		foreach ( Repository::sources( $estate_id ) as $source_key ) {
+			if ( \JSDW\ReviewHub\Frontend\Display::hide_unknown_source() && ( '' === $source_key || 'unknown' === $source_key ) ) {
+				continue;
+			}
 			$sources[] = array(
 				'value' => $source_key,
 				'label' => Repository::source_label( $source_key ),

@@ -187,5 +187,21 @@ jsdwrh_assert( is_array( $g_norm ) && '1584564011533642394' === $g_norm['origin_
 jsdwrh_assert( 'airbnb' === $g_norm['origin_source'], 'Guesty fixture preserves Airbnb origin' );
 jsdwrh_assert( false === strpos( wp_json_encode( $g_norm ), 'hidden@example.com' ), 'Guesty guest email is discarded' );
 
+$hospitality_css = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/css/hospitality.css' );
+$frontend_css    = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/css/frontend.css' );
+$rail_tpl        = (string) file_get_contents( dirname( __DIR__, 2 ) . '/templates/rail.php' );
+$renderer_src    = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/Frontend/Renderer.php' );
+$frontend_js     = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/frontend.js' );
+$plugin_main     = (string) file_get_contents( dirname( __DIR__, 2 ) . '/jsdw-review-hub.php' );
+jsdwrh_assert( false !== strpos( $frontend_css, '.jsdwrh-label{font-size:11px;letter-spacing:.15em;font-weight:800;text-transform:uppercase' ), 'classic labels stay uppercase' );
+jsdwrh_assert( false !== strpos( $hospitality_css, '.jsdwrh-hospitality .jsdwrh-label{font-size:1.15rem;letter-spacing:0;font-weight:600;text-transform:none}' ), 'hospitality labels keep the stored capitalization' );
+jsdwrh_assert( false !== strpos( $hospitality_css, '.jsdwrh-hospitality .jsdwrh-rail .jsdwrh-card p{display:block;overflow:visible;-webkit-line-clamp:unset}' ), 'hospitality rail reviews are not forced into the classic three-line clamp' );
+jsdwrh_assert( false !== strpos( $renderer_src, "__( 'Five-star stays', 'jsdw-review-hub' )" ), 'classic rails keep the Five-star stays heading' );
+jsdwrh_assert( false !== strpos( $renderer_src, "__( 'Guest reviews', 'jsdw-review-hub' )" ), 'hospitality rails can use the Guest reviews heading' );
+jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'View more', 'jsdw-review-hub' )" ), 'classic property rails keep View more' );
+jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'All reviews', 'jsdw-review-hub' )" ), 'hospitality property rails use All reviews' );
+jsdwrh_assert( false !== strpos( $frontend_js, 'needsMore' ) && false !== strpos( $frontend_js, 'hideUnknown' ), 'hospitality script hides unknown sources and limits Read more' );
+jsdwrh_assert( false !== strpos( $plugin_main, '1.3.3' ), 'plugin version is 1.3.3' );
+
 echo "\n$passes passed, $failures failed\n";
 exit( $failures ? 1 : 0 );

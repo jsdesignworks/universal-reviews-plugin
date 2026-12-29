@@ -3,7 +3,14 @@
 
   var rest = (window.jsdwrhFront && window.jsdwrhFront.rest) || '';
   var defaultSort = (window.jsdwrhFront && window.jsdwrhFront.defaultSort) || 'direct';
+  var hideUnknown = !!(window.jsdwrhFront && Number(window.jsdwrhFront.hideUnknown));
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function publicSource(item) {
+    var label = (item && item.source_label) || '';
+    if (hideUnknown && (!label || label === 'Unknown' || (item && item.source === 'unknown'))) return '';
+    return label;
+  }
 
   function formatCount(value) {
     var n = Number(value || 0);
@@ -141,7 +148,7 @@
       stars.textContent = '★★★★★'.slice(0, r) + '☆☆☆☆☆'.slice(0, 5 - r);
       var src = document.createElement('span');
       src.className = 'jsdwrh-source';
-      src.textContent = item.source_label || '';
+      src.textContent = publicSource(item);
       row.appendChild(stars);
       row.appendChild(src);
       article.appendChild(row);
@@ -192,7 +199,13 @@
           var body = qs(detail, '[data-jsdwrh-detail-body]');
           body.innerHTML = '';
           if (root.getAttribute('data-presentation') === 'hospitality') {
-            body.appendChild(railStayCard(item));
+            var stay = railStayCard(item);
+            var stayBody = stay.querySelector('p');
+            if (stayBody) {
+              stayBody.style.display = 'block';
+              stayBody.style.overflow = 'visible';
+            }
+            body.appendChild(stay);
           } else {
             body.appendChild(cardEl(item, true));
           }
@@ -216,10 +229,10 @@
       stars.setAttribute('aria-label', (item.rating || 0) + ' out of 5 stars');
       stars.textContent = (item.rating || 0) + ' / 5';
       rating.appendChild(stars);
-      if (item.source_label) {
+      if (publicSource(item)) {
         var src = document.createElement('span');
         src.className = 'jsdwrh-source';
-        src.textContent = item.source_label;
+        src.textContent = publicSource(item);
         rating.appendChild(src);
       }
       article.appendChild(rating);
@@ -293,13 +306,17 @@
           } else if (root.getAttribute('data-presentation') === 'hospitality') {
             state.items.forEach(function (item) {
               var card = railStayCard(item);
-              var read = document.createElement('button');
-              read.type = 'button';
-              read.className = 'jsdwrh-link jsdwrh-read-more';
-              read.setAttribute('data-jsdwrh-read', String(item.id));
-              read.textContent = 'Read more';
-              read.addEventListener('click', function () { openDetail(item.id); });
-              card.appendChild(read);
+              var text = item.body || item.excerpt || '';
+              var needsMore = (item.body_length || text.length) > 280;
+              if (needsMore) {
+                var read = document.createElement('button');
+                read.type = 'button';
+                read.className = 'jsdwrh-link jsdwrh-read-more';
+                read.setAttribute('data-jsdwrh-read', String(item.id));
+                read.textContent = 'Read more';
+                read.addEventListener('click', function () { openDetail(item.id); });
+                card.appendChild(read);
+              }
               results.appendChild(card);
             });
           } else {
@@ -476,10 +493,10 @@
       var rating = document.createElement('div');
       rating.className = 'jsdwrh-stay-rating';
       rating.appendChild(starsNode(item.rating));
-      if (item.source_label) {
+      if (publicSource(item)) {
         var src = document.createElement('span');
         src.className = 'jsdwrh-source';
-        src.textContent = item.source_label;
+        src.textContent = publicSource(item);
         rating.appendChild(src);
       }
       article.appendChild(rating);
@@ -574,7 +591,7 @@
         stars.textContent = '★★★★★'.slice(0, r) + '☆☆☆☆☆'.slice(0, 5 - r);
         var src = document.createElement('span');
         src.className = 'jsdwrh-source';
-        src.textContent = item.source_label || '';
+        src.textContent = publicSource(item);
         row.appendChild(stars); row.appendChild(src);
         article.appendChild(row);
         var tag = document.createElement('div');
