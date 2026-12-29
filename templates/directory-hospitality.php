@@ -25,7 +25,13 @@ $shown           = count( $cards );
 $total           = (int) $result['total'];
 $average         = isset( $summary['average'] ) ? $summary['average'] : null;
 $summary_count   = isset( $summary['eligible_count'] ) ? (int) $summary['eligible_count'] : $all_count;
-$filters_active  = $selected || ! empty( $_GET['q'] ) || ! empty( $_GET['rating'] ) || ( isset( $_GET['sort'] ) && \JSDW\ReviewHub\Frontend\Display::normalize_sort( wp_unslash( $_GET['sort'] ) ) !== \JSDW\ReviewHub\Frontend\Display::default_sort() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$source_now      = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+if ( \JSDW\ReviewHub\Frontend\Display::hide_unknown_source() && 'unknown' === $source_now ) {
+	$source_now = '';
+}
+$source_estate   = $selected ? (int) $selected['id'] : 0;
+$source_keys     = \JSDW\ReviewHub\Frontend\Display::public_sources( $source_estate );
+$filters_active  = $selected || ! empty( $_GET['q'] ) || ! empty( $_GET['rating'] ) || '' !== $source_now || ( isset( $_GET['sort'] ) && \JSDW\ReviewHub\Frontend\Display::normalize_sort( wp_unslash( $_GET['sort'] ) ) !== \JSDW\ReviewHub\Frontend\Display::default_sort() ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 ?>
 <section class="jsdwrh-root jsdwrh-directory jsdwrh-hospitality" id="<?php echo esc_attr( $uid ); ?>" data-jsdwrh-directory data-presentation="hospitality" data-limit="<?php echo esc_attr( (string) $per_page ); ?>" data-next="<?php echo esc_attr( $result['next'] ); ?>" data-total="<?php echo esc_attr( (string) $total ); ?>" data-property="<?php echo $selected ? esc_attr( $selected['public_slug'] ) : ''; ?>" data-link-properties="<?php echo $link_properties ? '1' : '0'; ?>" data-default-sort="<?php echo esc_attr( \JSDW\ReviewHub\Frontend\Display::default_sort() ); ?>">
 	<?php if ( $show_intro ) : ?>
@@ -68,7 +74,7 @@ $filters_active  = $selected || ! empty( $_GET['q'] ) || ! empty( $_GET['rating'
 			<label class="jsdwrh-field jsdwrh-stay-sort-compact" for="<?php echo esc_attr( $uid ); ?>-sort-mobile">
 				<span class="screen-reader-text"><?php echo esc_html__( 'Sort by', 'jsdw-review-hub' ); ?></span>
 				<select id="<?php echo esc_attr( $uid ); ?>-sort-mobile" data-jsdwrh-sort-proxy>
-					<?php foreach ( \JSDW\ReviewHub\Frontend\Display::sorts() as $sort_key ) : ?>
+					<?php foreach ( \JSDW\ReviewHub\Frontend\Display::public_sorts() as $sort_key ) : ?>
 						<option value="<?php echo esc_attr( $sort_key ); ?>" <?php selected( $sort, $sort_key ); ?>><?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::sort_label( $sort_key ) ); ?></option>
 					<?php endforeach; ?>
 				</select>
@@ -90,6 +96,15 @@ $filters_active  = $selected || ! empty( $_GET['q'] ) || ! empty( $_GET['rating'
 					</select>
 				</label>
 			<?php endif; ?>
+			<label class="jsdwrh-field jsdwrh-stay-source" for="<?php echo esc_attr( $uid ); ?>-src">
+				<span class="screen-reader-text"><?php echo esc_html__( 'Source', 'jsdw-review-hub' ); ?></span>
+				<select id="<?php echo esc_attr( $uid ); ?>-src" name="source">
+					<option value=""><?php echo esc_html__( 'All sources', 'jsdw-review-hub' ); ?></option>
+					<?php foreach ( $source_keys as $source_key ) : ?>
+						<option value="<?php echo esc_attr( $source_key ); ?>" <?php selected( $source_now, $source_key ); ?>><?php echo esc_html( \JSDW\ReviewHub\Persistence\Repository::source_label( $source_key ) ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</label>
 			<label class="jsdwrh-field" for="<?php echo esc_attr( $uid ); ?>-rate">
 				<span class="screen-reader-text"><?php echo esc_html__( 'Rating', 'jsdw-review-hub' ); ?></span>
 				<select id="<?php echo esc_attr( $uid ); ?>-rate" name="rating">
@@ -102,7 +117,7 @@ $filters_active  = $selected || ! empty( $_GET['q'] ) || ! empty( $_GET['rating'
 			<label class="jsdwrh-field jsdwrh-stay-sort" for="<?php echo esc_attr( $uid ); ?>-sort">
 				<span class="screen-reader-text"><?php echo esc_html__( 'Sort by', 'jsdw-review-hub' ); ?></span>
 				<select id="<?php echo esc_attr( $uid ); ?>-sort" name="sort">
-					<?php foreach ( \JSDW\ReviewHub\Frontend\Display::sorts() as $sort_key ) : ?>
+					<?php foreach ( \JSDW\ReviewHub\Frontend\Display::public_sorts() as $sort_key ) : ?>
 						<option value="<?php echo esc_attr( $sort_key ); ?>" <?php selected( $sort, $sort_key ); ?>><?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::sort_label( $sort_key ) ); ?></option>
 					<?php endforeach; ?>
 				</select>

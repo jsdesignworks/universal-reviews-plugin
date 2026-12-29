@@ -173,7 +173,10 @@ class Renderer {
 			$query_args['unit_id'] = absint( $_GET['unit'] );
 		}
 		if ( ! empty( $_GET['source'] ) ) {
-			$query_args['source'] = sanitize_key( wp_unslash( $_GET['source'] ) );
+			$source = sanitize_key( wp_unslash( $_GET['source'] ) );
+			if ( ! ( Display::is_hospitality() && Display::hide_unknown_source() && ( '' === $source || 'unknown' === $source ) ) ) {
+				$query_args['source'] = $source;
+			}
 		}
 		if ( ! empty( $_GET['occasion'] ) ) {
 			$query_args['occasion'] = sanitize_text_field( wp_unslash( $_GET['occasion'] ) );

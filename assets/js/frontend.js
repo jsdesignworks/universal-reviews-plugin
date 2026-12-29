@@ -121,15 +121,24 @@
       opt.value = '';
       opt.textContent = blank;
       sel.appendChild(opt);
-      values.forEach(function (v) {
+      var hospitality = !!(window.jsdwrhFront && window.jsdwrhFront.presentation === 'hospitality');
+      var ordered = values.slice();
+      if (hospitality) {
+        ordered.sort(function (a, b) {
+          var av = (a && typeof a === 'object') ? (a.value || '') : a;
+          var bv = (b && typeof b === 'object') ? (b.value || '') : b;
+          if (av === 'direct' && bv !== 'direct') return -1;
+          if (bv === 'direct' && av !== 'direct') return 1;
+          return 0;
+        });
+      }
+      ordered.forEach(function (v) {
+        var value = (v && typeof v === 'object') ? (v.value || '') : v;
+        var label = (v && typeof v === 'object') ? (v.label || v.value || '') : v;
+        if (hideUnknown && (value === 'unknown' || label === 'Unknown' || !value)) return;
         var o = document.createElement('option');
-        if (v && typeof v === 'object') {
-          o.value = v.value || '';
-          o.textContent = v.label || v.value || '';
-        } else {
-          o.value = v;
-          o.textContent = v;
-        }
+        o.value = value;
+        o.textContent = label;
         sel.appendChild(o);
       });
       sel.value = current;
@@ -633,18 +642,20 @@
       var property = (qs(form, '[name=jsdwrh_property]') || {}).value || '';
       var q = (qs(form, '[name=q]') || {}).value || '';
       var rating = (qs(form, '[name=rating]') || {}).value || '';
+      var source = (qs(form, '[name=source]') || {}).value || '';
       var sort = (qs(form, '[name=sort]') || {}).value || '';
       var defaultSortValue = root.getAttribute('data-default-sort') || defaultSort;
-      clear.hidden = !(property || q || rating || (sort && sort !== defaultSortValue));
+      clear.hidden = !(property || q || rating || source || (sort && sort !== defaultSortValue));
     }
 
     function syncUrl() {
       if (!window.history || !hospitality) return;
       var url = new URL(window.location.href);
-      ['q', 'rating', 'sort', 'jsdwrh_property'].forEach(function (key) { url.searchParams.delete(key); });
+      ['q', 'rating', 'sort', 'jsdwrh_property', 'source'].forEach(function (key) { url.searchParams.delete(key); });
       var params = paramsFromForm();
       if (params.get('search')) url.searchParams.set('q', params.get('search'));
       if (params.get('rating')) url.searchParams.set('rating', params.get('rating'));
+      if (params.get('source')) url.searchParams.set('source', params.get('source'));
       if (params.get('sort')) url.searchParams.set('sort', params.get('sort'));
       if (params.get('jsdwrh_property')) url.searchParams.set('jsdwrh_property', params.get('jsdwrh_property'));
       window.history.pushState({}, '', url.toString());

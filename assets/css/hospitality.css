@@ -18,7 +18,7 @@
 .jsdwrh-stars-track:before{content:"★★★★★"}
 .jsdwrh-stars-fill{position:absolute;inset:0 auto 0 0;overflow:hidden;white-space:nowrap;color:var(--jsdwrh-gold,#C6A76E)}
 .jsdwrh-stars-fill:before{content:"★★★★★"}
-.jsdwrh-stay-toolbar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.2fr) minmax(140px,.7fr) minmax(170px,.85fr);gap:12px;align-items:center;margin:0 0 8px}
+.jsdwrh-stay-toolbar{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,.85fr) minmax(0,.7fr) minmax(0,.9fr);gap:12px;align-items:center;margin:0 0 8px;max-width:100%}
 .jsdwrh-stay-toolbar-row,
 .jsdwrh-stay-filters{display:contents}
 .jsdwrh-stay-filters .jsdwrh-field,

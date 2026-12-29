@@ -193,6 +193,9 @@ $rail_tpl        = (string) file_get_contents( dirname( __DIR__, 2 ) . '/templat
 $renderer_src    = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/Frontend/Renderer.php' );
 $frontend_js     = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/frontend.js' );
 $plugin_main     = (string) file_get_contents( dirname( __DIR__, 2 ) . '/jsdw-review-hub.php' );
+$hospitality_dir = (string) file_get_contents( dirname( __DIR__, 2 ) . '/templates/directory-hospitality.php' );
+$classic_dir     = (string) file_get_contents( dirname( __DIR__, 2 ) . '/templates/directory.php' );
+$display_src     = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/Frontend/Display.php' );
 jsdwrh_assert( false !== strpos( $frontend_css, '.jsdwrh-label{font-size:11px;letter-spacing:.15em;font-weight:800;text-transform:uppercase' ), 'classic labels stay uppercase' );
 jsdwrh_assert( false !== strpos( $hospitality_css, '.jsdwrh-hospitality .jsdwrh-label{font-size:1.15rem;letter-spacing:0;font-weight:600;text-transform:none}' ), 'hospitality labels keep the stored capitalization' );
 jsdwrh_assert( false !== strpos( $hospitality_css, '.jsdwrh-hospitality .jsdwrh-rail .jsdwrh-card p{display:block;overflow:visible;-webkit-line-clamp:unset}' ), 'hospitality rail reviews are not forced into the classic three-line clamp' );
@@ -201,7 +204,14 @@ jsdwrh_assert( false !== strpos( $renderer_src, "__( 'Guest reviews', 'jsdw-revi
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'View more', 'jsdw-review-hub' )" ), 'classic property rails keep View more' );
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'All reviews', 'jsdw-review-hub' )" ), 'hospitality property rails use All reviews' );
 jsdwrh_assert( false !== strpos( $frontend_js, 'needsMore' ) && false !== strpos( $frontend_js, 'hideUnknown' ), 'hospitality script hides unknown sources and limits Read more' );
-jsdwrh_assert( false !== strpos( $plugin_main, '1.3.3' ), 'plugin version is 1.3.3' );
+jsdwrh_assert( false !== strpos( $plugin_main, '1.3.4' ), 'plugin version is 1.3.4' );
+jsdwrh_assert( false !== strpos( $hospitality_dir, 'name="source"' ) && false !== strpos( $hospitality_dir, 'All sources' ), 'hospitality directory includes a source filter' );
+jsdwrh_assert( false !== strpos( $hospitality_dir, 'public_sorts()' ) && false === strpos( $hospitality_dir, 'Direct reviews first' ), 'hospitality directory sort omits Direct reviews first' );
+jsdwrh_assert( false !== strpos( $display_src, "return 'newest';" ) && false !== strpos( $display_src, 'function public_sources' ), 'hospitality sort defaults to newest and public sources put Direct first' );
+jsdwrh_assert( false !== strpos( $rail_tpl, 'public_sources' ) && false !== strpos( $rail_tpl, "__( 'Direct first, then newest', 'jsdw-review-hub' )" ), 'hospitality dialog can list Direct first while classic dialog keeps Direct first sort' );
+jsdwrh_assert( false !== strpos( $classic_dir, 'Direct first, then newest' ) && false !== strpos( $classic_dir, "'direct' => 'Direct'" ), 'classic directory keeps Direct first sort and the Direct source option' );
+jsdwrh_assert( false !== strpos( $frontend_js, "url.searchParams.set('source'" ) && false !== strpos( $frontend_js, 'source ||' ), 'clear filters and URL sync include the source filter' );
+jsdwrh_assert( false !== strpos( $hospitality_css, 'minmax(0,.85fr) minmax(0,.7fr) minmax(0,.9fr)' ), 'hospitality toolbar keeps five filter columns from overflowing' );
 
 echo "\n$passes passed, $failures failed\n";
 exit( $failures ? 1 : 0 );

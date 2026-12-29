@@ -34,8 +34,24 @@ class Display {
 	 * @return string
 	 */
 	public static function default_sort() {
+		if ( self::is_hospitality() ) {
+			return 'newest';
+		}
 		$sort = sanitize_key( (string) Settings::get( 'default_sort', 'direct' ) );
 		return in_array( $sort, self::sorts(), true ) ? $sort : 'direct';
+	}
+
+	/**
+	 * Sort keys shown on the public directory and property dialog.
+	 * Hospitality keeps Direct in the source filter, not in sort.
+	 *
+	 * @return string[]
+	 */
+	public static function public_sorts() {
+		if ( self::is_hospitality() ) {
+			return array( 'newest', 'oldest', 'highest', 'lowest' );
+		}
+		return self::sorts();
 	}
 
 	/**
@@ -46,7 +62,37 @@ class Display {
 	 */
 	public static function normalize_sort( $sort ) {
 		$sort = sanitize_key( (string) $sort );
-		return in_array( $sort, self::sorts(), true ) ? $sort : self::default_sort();
+		return in_array( $sort, self::public_sorts(), true ) ? $sort : self::default_sort();
+	}
+
+	/**
+	 * Public source keys for filters. Direct comes first when it exists.
+	 * Unknown stays out when a site hides that source.
+	 *
+	 * @param int $estate_id Optional estate ID.
+	 * @return string[]
+	 */
+	public static function public_sources( $estate_id = 0 ) {
+		$sources = array();
+		$direct  = false;
+		foreach ( Repository::sources( (int) $estate_id ) as $source_key ) {
+			$source_key = sanitize_key( (string) $source_key );
+			if ( '' === $source_key ) {
+				continue;
+			}
+			if ( self::hide_unknown_source() && 'unknown' === $source_key ) {
+				continue;
+			}
+			if ( self::is_hospitality() && 'direct' === $source_key ) {
+				$direct = true;
+				continue;
+			}
+			$sources[] = $source_key;
+		}
+		if ( $direct ) {
+			array_unshift( $sources, 'direct' );
+		}
+		return $sources;
 	}
 
 	/**

@@ -26,6 +26,9 @@ $dialog_id = $uid . '-dialog';
 $detail_id = $uid . '-detail';
 $link_properties = ! empty( $link_properties );
 $default_sort = \JSDW\ReviewHub\Frontend\Display::default_sort();
+$dialog_sources = \JSDW\ReviewHub\Frontend\Display::is_hospitality()
+	? \JSDW\ReviewHub\Frontend\Display::public_sources( $estate ? (int) $estate['id'] : 0 )
+	: \JSDW\ReviewHub\Persistence\Repository::sources( $estate ? (int) $estate['id'] : 0 );
 $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( is_array( $summary ) ? $summary : array(), $estate );
 ?>
 <section class="jsdwrh-root jsdwrh-strip<?php echo $home ? ' jsdwrh-portfolio' : ''; ?><?php echo \JSDW\ReviewHub\Frontend\Display::is_hospitality() ? ' jsdwrh-hospitality' : ''; ?>" id="<?php echo esc_attr( $uid ); ?>" data-jsdwrh-rail data-presentation="<?php echo esc_attr( \JSDW\ReviewHub\Frontend\Display::presentation() ); ?>" data-home="<?php echo $home ? '1' : '0'; ?>" data-estate="<?php echo $estate ? esc_attr( (string) (int) $estate['id'] ) : '0'; ?>" data-estate-name="<?php echo $estate ? esc_attr( $estate['display_name'] ) : ''; ?>" data-link-properties="<?php echo $link_properties ? '1' : '0'; ?>" aria-label="<?php echo esc_attr( $home ? __( 'Featured guest reviews', 'jsdw-review-hub' ) : $label . ' ' . __( 'reviews', 'jsdw-review-hub' ) ); ?>">
@@ -121,7 +124,7 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 				<span class="screen-reader-text"><?php echo esc_html__( 'Source', 'jsdw-review-hub' ); ?></span>
 				<select id="<?php echo esc_attr( $uid ); ?>-src" name="source">
 					<option value=""><?php echo esc_html__( 'All sources', 'jsdw-review-hub' ); ?></option>
-					<?php foreach ( \JSDW\ReviewHub\Persistence\Repository::sources( (int) $estate['id'] ) as $source_key ) : ?>
+					<?php foreach ( $dialog_sources as $source_key ) : ?>
 						<?php if ( \JSDW\ReviewHub\Frontend\Display::hide_unknown_source() && 'unknown' === $source_key ) { continue; } ?>
 						<option value="<?php echo esc_attr( $source_key ); ?>"><?php echo esc_html( \JSDW\ReviewHub\Persistence\Repository::source_label( $source_key ) ); ?></option>
 					<?php endforeach; ?>
@@ -138,11 +141,17 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 			<label class="jsdwrh-field" for="<?php echo esc_attr( $uid ); ?>-sort">
 				<span class="screen-reader-text"><?php echo esc_html__( 'Sort', 'jsdw-review-hub' ); ?></span>
 				<select id="<?php echo esc_attr( $uid ); ?>-sort" name="sort">
+					<?php if ( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ) : ?>
+						<?php foreach ( \JSDW\ReviewHub\Frontend\Display::public_sorts() as $sort_key ) : ?>
+							<option value="<?php echo esc_attr( $sort_key ); ?>" <?php selected( $default_sort, $sort_key ); ?>><?php echo esc_html( \JSDW\ReviewHub\Frontend\Display::sort_label( $sort_key ) ); ?></option>
+						<?php endforeach; ?>
+					<?php else : ?>
 					<option value="direct" <?php selected( $default_sort, 'direct' ); ?>><?php echo esc_html__( 'Direct first, then newest', 'jsdw-review-hub' ); ?></option>
 					<option value="newest" <?php selected( $default_sort, 'newest' ); ?>><?php echo esc_html__( 'Newest first', 'jsdw-review-hub' ); ?></option>
 					<option value="oldest" <?php selected( $default_sort, 'oldest' ); ?>><?php echo esc_html__( 'Oldest first', 'jsdw-review-hub' ); ?></option>
 					<option value="highest" <?php selected( $default_sort, 'highest' ); ?>><?php echo esc_html__( 'Highest rated', 'jsdw-review-hub' ); ?></option>
 					<option value="lowest" <?php selected( $default_sort, 'lowest' ); ?>><?php echo esc_html__( 'Lowest rated', 'jsdw-review-hub' ); ?></option>
+					<?php endif; ?>
 				</select>
 			</label>
 			<button type="button" class="jsdwrh-link jsdwrh-reset" data-jsdwrh-reset><?php echo esc_html__( 'Reset', 'jsdw-review-hub' ); ?></button>

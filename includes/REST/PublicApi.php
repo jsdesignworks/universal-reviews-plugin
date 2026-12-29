@@ -97,7 +97,10 @@ class PublicApi {
 			$args['unit_id'] = absint( $request->get_param( 'unit' ) );
 		}
 		if ( $request->get_param( 'source' ) ) {
-			$args['source'] = sanitize_key( $request->get_param( 'source' ) );
+			$source = sanitize_key( $request->get_param( 'source' ) );
+			if ( ! ( \JSDW\ReviewHub\Frontend\Display::is_hospitality() && \JSDW\ReviewHub\Frontend\Display::hide_unknown_source() && ( '' === $source || 'unknown' === $source ) ) ) {
+				$args['source'] = $source;
+			}
 		}
 		if ( $request->get_param( 'occasion' ) ) {
 			$args['occasion'] = sanitize_text_field( $request->get_param( 'occasion' ) );
@@ -119,7 +122,10 @@ class PublicApi {
 
 		$estate_id = isset( $args['estate_id'] ) ? (int) $args['estate_id'] : 0;
 		$sources   = array();
-		foreach ( Repository::sources( $estate_id ) as $source_key ) {
+		$source_keys = \JSDW\ReviewHub\Frontend\Display::is_hospitality()
+			? \JSDW\ReviewHub\Frontend\Display::public_sources( $estate_id )
+			: Repository::sources( $estate_id );
+		foreach ( $source_keys as $source_key ) {
 			if ( \JSDW\ReviewHub\Frontend\Display::hide_unknown_source() && ( '' === $source_key || 'unknown' === $source_key ) ) {
 				continue;
 			}

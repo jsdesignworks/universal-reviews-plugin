@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4
+
+- Hospitality testimonials and property review dialogs can filter by source. Direct is listed first when Direct reviews exist, and Direct is no longer a sort option.
+- Hospitality sort defaults to Most recent, so the selected sort matches the review order.
+
 ## 1.3.3
 
 - Hospitality rails keep the property name in its own capitalization, show more of each review, and offer Read more only when the review is longer.
