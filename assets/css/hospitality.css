@@ -63,8 +63,10 @@
 	.jsdwrh-stay-score{text-align:left}
 	.jsdwrh-hospitality .jsdwrh-grid{grid-template-columns:1fr}
 	.jsdwrh-stay-toolbar{display:block}
-	.jsdwrh-stay-toolbar-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-bottom:10px}
+	.jsdwrh-stay-toolbar-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-bottom:10px}
+	.jsdwrh-stay-toolbar-row .jsdwrh-field-search{grid-column:1/-1;width:100%}
 	.jsdwrh-stay-toolbar-row .jsdwrh-field-search input{width:100%;min-height:48px;font-size:16px}
+	.jsdwrh-stay-sort-compact,.jsdwrh-stay-sort-compact select{width:100%;min-width:0}
 	.jsdwrh-stay-filters-toggle,.jsdwrh-stay-sort-compact{display:block}
 	.jsdwrh-stay-filters-toggle{min-height:48px;padding:0 14px;border-radius:14px;border:1px solid rgba(48,65,63,.2);background:#fff}
 	.jsdwrh-stay-filters{display:none;grid-template-columns:1fr;padding:12px;border:1px solid rgba(48,65,63,.12);border-radius:16px;background:#fff}

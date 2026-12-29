@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Hospitality mobile toolbar keeps search full width above the Filters button and sort control.
+
 ## 1.3.0
 
 - Adds an optional hospitality presentation. Classic markup, default sort, and directory page size stay unchanged unless a site opts in.
