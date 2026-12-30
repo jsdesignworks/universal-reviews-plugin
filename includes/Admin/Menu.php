@@ -463,8 +463,73 @@ class Menu {
 	 * Sources.
 	 */
 	private static function screen_sources() {
+		echo '<h2>' . esc_html__( 'Review sources', 'jsdw-review-hub' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Each source is listed once. Open a row to edit connection fields, credentials, and source actions.', 'jsdw-review-hub' ) . '</p>';
+		echo '<div class="jsdwrh-source-list" id="jsdwrh-source-list">';
+		echo '<div class="jsdwrh-source-head" aria-hidden="true"><span>' . esc_html__( 'Source', 'jsdw-review-hub' ) . '</span><span>' . esc_html__( 'Status', 'jsdw-review-hub' ) . '</span><span>' . esc_html__( 'Mode', 'jsdw-review-hub' ) . '</span><span></span></div>';
+		foreach ( Registry::catalog() as $slug => $meta ) {
+			self::render_source_row( $slug, $meta );
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Compact source row. Connection fields stay inside the expand.
+	 *
+	 * @param string $slug Source slug.
+	 * @param array  $meta Catalog row.
+	 */
+	private static function render_source_row( $slug, array $meta ) {
+		$st = Registry::status_for( $slug );
+		echo '<details class="jsdwrh-source" id="jsdwrh-source-' . esc_attr( $slug ) . '">';
+		echo '<summary class="jsdwrh-source-summary">';
+		echo '<span class="jsdwrh-source-name">' . esc_html( $meta['label'] ) . '</span>';
+		echo '<span class="jsdwrh-source-status">' . esc_html( $st['label'] ) . '</span>';
+		echo '<span class="jsdwrh-source-mode">' . esc_html( self::source_mode_label( $meta['mode'] ) ) . '</span>';
+		echo '<span class="jsdwrh-source-edit"><span class="jsdwrh-when-closed">' . esc_html__( 'Edit', 'jsdw-review-hub' ) . '</span><span class="jsdwrh-when-open">' . esc_html__( 'Close', 'jsdw-review-hub' ) . '</span></span>';
+		echo '</summary>';
+		echo '<div class="jsdwrh-source-body">';
+		if ( 'ownerrez' === $slug ) {
+			self::render_ownerrez_center();
+		} elseif ( 'guesty' === $slug ) {
+			self::render_guesty_center();
+		} elseif ( 'google' === $slug ) {
+			self::render_google_center();
+		} else {
+			echo '<p>' . esc_html( $st['label'] ) . ': ' . esc_html( $st['message'] ) . '</p>';
+			echo '<p>' . esc_html__( 'Mode:', 'jsdw-review-hub' ) . ' ' . esc_html( $meta['mode'] ) . '</p>';
+		}
+		echo '</div></details>';
+	}
+
+	/**
+	 * Readable catalog mode. Stored mode values are unchanged.
+	 *
+	 * @param string $mode Catalog mode.
+	 * @return string
+	 */
+	private static function source_mode_label( $mode ) {
+		$labels = array(
+			'api'                 => __( 'API', 'jsdw-review-hub' ),
+			'oauth'               => __( 'OAuth', 'jsdw-review-hub' ),
+			'via_channel_manager' => __( 'Via channel manager', 'jsdw-review-hub' ),
+			'form'                => __( 'Form', 'jsdw-review-hub' ),
+			'archive'             => __( 'Archive', 'jsdw-review-hub' ),
+			'discovery'           => __( 'Discovery', 'jsdw-review-hub' ),
+			'import_or_link'      => __( 'Import or link', 'jsdw-review-hub' ),
+			'link_only'           => __( 'Link only', 'jsdw-review-hub' ),
+			'optional'            => __( 'Optional', 'jsdw-review-hub' ),
+			'import'              => __( 'Import', 'jsdw-review-hub' ),
+		);
+		return isset( $labels[ $mode ] ) ? $labels[ $mode ] : $mode;
+	}
+
+	/**
+	 * OwnerRez connection fields and actions.
+	 */
+	private static function render_ownerrez_center() {
 		$or = Registry::status_for( 'ownerrez' );
-		echo '<section class="jsdwrh-panel" id="jsdwrh-ownerrez-center"><h2>' . esc_html__( 'OwnerRez connection center', 'jsdw-review-hub' ) . '</h2>';
+		echo '<section class="jsdwrh-source-center" id="jsdwrh-ownerrez-center"><h3>' . esc_html__( 'OwnerRez connection center', 'jsdw-review-hub' ) . '</h3>';
 		echo '<p><strong>' . esc_html__( 'Status:', 'jsdw-review-hub' ) . '</strong> ' . esc_html( $or['label'] ) . '</p>';
 		echo '<p>' . esc_html( $or['message'] ) . '</p>';
 		$detected = OwnerRez::detect_credentials();
@@ -473,8 +538,8 @@ class Menu {
 		wp_nonce_field( 'jsdwrh_admin' );
 		echo '<p><label for="jsdwrh-or-email">' . esc_html__( 'OwnerRez account email', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-or-email" name="ownerrez_email" type="email" autocomplete="off"></p>';
 		echo '<p><label for="jsdwrh-or-token">' . esc_html__( 'Personal Access Token', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-or-token" name="ownerrez_token" type="password" autocomplete="new-password"></p>';
-		echo '<p><button class="button" name="jsdwrh_action" value="detect_ownerrez" id="jsdwrh-detect-ownerrez">' . esc_html__( 'Detect Existing Connection', 'jsdw-review-hub' ) . '</button> ';
-		echo '<button class="button" name="jsdwrh_action" value="save_ownerrez" id="jsdwrh-save-ownerrez">' . esc_html__( 'Connect OwnerRez', 'jsdw-review-hub' ) . '</button> ';
+		echo '<p class="jsdwrh-source-actions"><button class="button" name="jsdwrh_action" value="detect_ownerrez" id="jsdwrh-detect-ownerrez">' . esc_html__( 'Detect Existing Connection', 'jsdw-review-hub' ) . '</button> ';
+		echo '<button class="button button-primary" name="jsdwrh_action" value="save_ownerrez" id="jsdwrh-save-ownerrez">' . esc_html__( 'Connect OwnerRez', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="test_ownerrez" id="jsdwrh-test-ownerrez">' . esc_html__( 'Test OwnerRez Connection', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="retrieve_ownerrez_properties" id="jsdwrh-or-properties">' . esc_html__( 'Retrieve Available Properties', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="retrieve_ownerrez_inventory" id="jsdwrh-or-inventory">' . esc_html__( 'Retrieve Review Inventory', 'jsdw-review-hub' ) . '</button> ';
@@ -482,12 +547,16 @@ class Menu {
 		echo '<button class="button" name="jsdwrh_action" value="preview_ownerrez" id="jsdwrh-or-preview">' . esc_html__( 'Preview Reviews', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="sync_now" id="jsdwrh-or-sync">' . esc_html__( 'Synchronize Reviews', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="disconnect_ownerrez" id="jsdwrh-or-disconnect">' . esc_html__( 'Disconnect', 'jsdw-review-hub' ) . '</button></p>';
-		echo '<p>' . esc_html__( 'Per property tests use the property name in the label.', 'jsdw-review-hub' ) . '</p>';
-		foreach ( Repository::estates( true ) as $estate ) {
-			echo '<p><button class="button" name="jsdwrh_action" value="test_ownerrez" id="jsdwrh-test-or-' . esc_attr( $estate['estate_key'] ) . '">' . esc_html( sprintf( /* translators: %s property name */ __( 'Test OwnerRez Connection for %s', 'jsdw-review-hub' ), $estate['display_name'] ) ) . '</button></p>';
+		$estates = Repository::estates( true );
+		if ( $estates ) {
+			echo '<details class="jsdwrh-source-nested"><summary>' . esc_html__( 'Per property connection tests', 'jsdw-review-hub' ) . '</summary>';
+			echo '<p>' . esc_html__( 'Per property tests use the property name in the label.', 'jsdw-review-hub' ) . '</p>';
+			foreach ( $estates as $estate ) {
+				echo '<p><button class="button" name="jsdwrh_action" value="test_ownerrez" id="jsdwrh-test-or-' . esc_attr( $estate['estate_key'] ) . '">' . esc_html( sprintf( /* translators: %s property name */ __( 'Test OwnerRez Connection for %s', 'jsdw-review-hub' ), $estate['display_name'] ) ) . '</button></p>';
+			}
+			echo '</details>';
 		}
 		echo '</form>';
-		echo '</section>';
 		echo '<form method="post"><p><label for="jsdwrh-allowlist">' . esc_html__( 'OwnerRez property allowlist, comma separated IDs', 'jsdw-review-hub' ) . '</label><br>';
 		wp_nonce_field( 'jsdwrh_admin' );
 		echo '<input id="jsdwrh-allowlist" name="allowlist" class="regular-text" value="' . esc_attr( implode( ',', (array) Settings::get( 'ownerrez_allowlist', array() ) ) ) . '"> ';
@@ -500,9 +569,15 @@ class Menu {
 			}
 			echo '</ul>';
 		}
+		echo '</section>';
+	}
 
+	/**
+	 * Guesty connection fields and actions.
+	 */
+	private static function render_guesty_center() {
 		$gy = Registry::status_for( 'guesty' );
-		echo '<section class="jsdwrh-panel" id="jsdwrh-guesty-center"><h2>' . esc_html__( 'Guesty connection center', 'jsdw-review-hub' ) . '</h2>';
+		echo '<section class="jsdwrh-source-center" id="jsdwrh-guesty-center"><h3>' . esc_html__( 'Guesty connection center', 'jsdw-review-hub' ) . '</h3>';
 		echo '<p><strong>' . esc_html__( 'Status:', 'jsdw-review-hub' ) . '</strong> ' . esc_html( $gy['label'] ) . '</p>';
 		echo '<p>' . esc_html( $gy['message'] ) . '</p>';
 		$gy_detected = Guesty::detect_credentials();
@@ -511,8 +586,8 @@ class Menu {
 		wp_nonce_field( 'jsdwrh_admin' );
 		echo '<p><label for="jsdwrh-guesty-id">' . esc_html__( 'Guesty Open API client ID', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-guesty-id" name="guesty_client_id" autocomplete="off"></p>';
 		echo '<p><label for="jsdwrh-guesty-secret">' . esc_html__( 'Guesty Open API client secret', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-guesty-secret" name="guesty_client_secret" type="password" autocomplete="new-password"></p>';
-		echo '<p><button class="button" name="jsdwrh_action" value="detect_guesty" id="jsdwrh-detect-guesty">' . esc_html__( 'Detect Existing Guesty Connection', 'jsdw-review-hub' ) . '</button> ';
-		echo '<button class="button" name="jsdwrh_action" value="save_guesty" id="jsdwrh-save-guesty">' . esc_html__( 'Connect Guesty', 'jsdw-review-hub' ) . '</button> ';
+		echo '<p class="jsdwrh-source-actions"><button class="button" name="jsdwrh_action" value="detect_guesty" id="jsdwrh-detect-guesty">' . esc_html__( 'Detect Existing Guesty Connection', 'jsdw-review-hub' ) . '</button> ';
+		echo '<button class="button button-primary" name="jsdwrh_action" value="save_guesty" id="jsdwrh-save-guesty">' . esc_html__( 'Connect Guesty', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="test_guesty" id="jsdwrh-test-guesty">' . esc_html__( 'Test Guesty Connection', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="retrieve_guesty_properties" id="jsdwrh-guesty-properties">' . esc_html__( 'Retrieve Available Guesty Listings', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="sync_guesty" id="jsdwrh-guesty-sync">' . esc_html__( 'Synchronize Guesty Reviews', 'jsdw-review-hub' ) . '</button> ';
@@ -532,9 +607,14 @@ class Menu {
 		}
 		echo '<p><a href="https://open-api-docs.guesty.com/docs/authentication" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Guesty Open API authentication', 'jsdw-review-hub' ) . '</a></p>';
 		echo '</section>';
+	}
 
+	/**
+	 * Google connection fields and actions.
+	 */
+	private static function render_google_center() {
 		$g = Registry::status_for( 'google' );
-		echo '<section class="jsdwrh-panel" id="jsdwrh-google-center"><h2>' . esc_html__( 'Google connection center', 'jsdw-review-hub' ) . '</h2>';
+		echo '<section class="jsdwrh-source-center" id="jsdwrh-google-center"><h3>' . esc_html__( 'Google connection center', 'jsdw-review-hub' ) . '</h3>';
 		echo '<p><strong>' . esc_html( $g['label'] ) . '</strong></p><p>' . esc_html( $g['message'] ) . '</p>';
 		echo '<p>' . esc_html__( 'OAuth callback URL:', 'jsdw-review-hub' ) . ' <code>' . esc_html( GoogleBusiness::callback_url() ) . '</code></p>';
 		echo '<p>' . esc_html__( 'Google Business Profile, Places, Travel, review links, and syndicated Google reviews are different products. Travel is not a Business Profile. API access does not grant storage or republication rights.', 'jsdw-review-hub' ) . '</p>';
@@ -542,20 +622,12 @@ class Menu {
 		wp_nonce_field( 'jsdwrh_admin' );
 		echo '<p><label for="jsdwrh-google-place">' . esc_html__( 'Google Place ID', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-google-place" name="google_place_id" value="' . esc_attr( (string) Settings::get( 'google_place_id', '' ) ) . '"></p>';
 		echo '<p><label for="jsdwrh-google-url">' . esc_html__( 'Public Google profile URL', 'jsdw-review-hub' ) . '</label><br><input id="jsdwrh-google-url" name="google_profile_url" class="regular-text" value="' . esc_attr( (string) Settings::get( 'google_profile_url', '' ) ) . '"></p>';
-		echo '<p><button class="button" name="jsdwrh_action" value="save_google_place" id="jsdwrh-save-google">' . esc_html__( 'Connect Google', 'jsdw-review-hub' ) . '</button> ';
+		echo '<p class="jsdwrh-source-actions"><button class="button button-primary" name="jsdwrh_action" value="save_google_place" id="jsdwrh-save-google">' . esc_html__( 'Connect Google', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="test_google" id="jsdwrh-test-google">' . esc_html__( 'Test Google Connection', 'jsdw-review-hub' ) . '</button> ';
 		echo '<button class="button" name="jsdwrh_action" value="disconnect_google" id="jsdwrh-disconnect-google">' . esc_html__( 'Disconnect Google', 'jsdw-review-hub' ) . '</button></p>';
 		echo '</form>';
 		echo '<p><a href="https://developers.google.com/my-business/content/policies" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Google Business Profile policies', 'jsdw-review-hub' ) . '</a></p>';
 		echo '</section>';
-
-		echo '<h2>' . esc_html__( 'All sources', 'jsdw-review-hub' ) . '</h2>';
-		foreach ( Registry::catalog() as $slug => $meta ) {
-			$st = Registry::status_for( $slug );
-			echo '<section class="jsdwrh-panel" id="jsdwrh-source-' . esc_attr( $slug ) . '"><h3>' . esc_html( $meta['label'] ) . '</h3>';
-			echo '<p>' . esc_html( $st['label'] ) . ': ' . esc_html( $st['message'] ) . '</p>';
-			echo '<p>' . esc_html__( 'Mode:', 'jsdw-review-hub' ) . ' ' . esc_html( $meta['mode'] ) . '</p></section>';
-		}
 	}
 
 	/**
