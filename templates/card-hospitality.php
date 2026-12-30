@@ -9,6 +9,7 @@
  * @var bool   $link_properties
  * @var bool   $show_full
  * @var string $context
+ * @var bool   $noscript_fallback Whether this card is already inside a noscript fallback.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -21,6 +22,8 @@ $can_link      = ! empty( $link_properties ) && $property_url;
 $property_view = ( 'rail' !== $context ) || ! empty( $home );
 $body_text     = ! empty( $card['body'] ) ? (string) $card['body'] : (string) $card['excerpt'];
 $needs_more    = (int) ( $card['body_length'] ?? strlen( $body_text ) ) > 280;
+$noscript_fallback = ! empty( $noscript_fallback );
+$clamp_body    = $needs_more && ! $noscript_fallback;
 $image_url     = ! empty( $card['image_url'] ) ? (string) $card['image_url'] : '';
 $neighborhood  = ! empty( $card['neighborhood'] ) ? (string) $card['neighborhood'] : '';
 $source_label  = ! empty( $card['source_label'] ) ? (string) $card['source_label'] : '';
@@ -66,10 +69,10 @@ $rating_label  = null !== $card['rating'] ? sprintf( /* translators: %s rating *
 		<h3 class="jsdwrh-stay-title"><?php echo esc_html( $card['title'] ); ?></h3>
 	<?php endif; ?>
 
-	<div class="jsdwrh-stay-body<?php echo $needs_more ? ' is-clamped' : ''; ?>">
+	<div class="jsdwrh-stay-body<?php echo $clamp_body ? ' is-clamped' : ''; ?>">
 		<p><?php echo esc_html( $body_text ); ?></p>
 	</div>
-	<?php if ( $needs_more ) : ?>
+	<?php if ( $clamp_body ) : ?>
 		<button type="button" class="jsdwrh-link jsdwrh-read-more" data-jsdwrh-read="<?php echo esc_attr( (string) $review_id ); ?>"><?php echo esc_html__( 'Read more', 'jsdw-review-hub' ); ?></button>
 		<noscript>
 			<p class="jsdwrh-stay-full"><?php echo esc_html( $body_text ); ?></p>

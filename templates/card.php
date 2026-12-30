@@ -10,6 +10,7 @@
  * @var string $reviews_url
  * @var bool   $show_full
  * @var string $context rail|directory
+ * @var bool   $noscript_fallback Whether this card is already inside a noscript fallback.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -21,6 +22,7 @@ $property_url = ! empty( $card['property_url'] ) ? (string) $card['property_url'
 $can_link    = ! empty( $link_properties ) && $property_url;
 $body_text   = ! empty( $show_full ) ? ( $card['body'] ? $card['body'] : $card['excerpt'] ) : ( $card['body'] ? $card['body'] : $card['excerpt'] );
 $review_url  = ! empty( $card['review_url'] ) ? (string) $card['review_url'] : \JSDW\ReviewHub\Frontend\Display::review_url( $review_id );
+$noscript_fallback = ! empty( $noscript_fallback );
 if ( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ) {
 	include JSDWRH_PATH . 'templates/card-hospitality.php';
 	return;
@@ -104,9 +106,11 @@ if ( \JSDW\ReviewHub\Frontend\Display::is_hospitality() ) {
 			<a class="jsdwrh-link" href="<?php echo esc_url( $review_url ); ?>"><?php echo esc_html__( 'Read more', 'jsdw-review-hub' ); ?></a>
 		<?php elseif ( empty( $home ) ) : ?>
 			<button type="button" class="jsdwrh-link" data-jsdwrh-read="<?php echo esc_attr( (string) $review_id ); ?>"><?php echo esc_html__( 'Read review', 'jsdw-review-hub' ); ?></button>
+			<?php if ( empty( $noscript_fallback ) ) : ?>
 			<noscript>
 				<p><?php echo esc_html( $card['body'] ? $card['body'] : $card['excerpt'] ); ?></p>
 			</noscript>
+			<?php endif; ?>
 		<?php endif; ?>
 	<?php elseif ( $can_link ) : ?>
 		<a class="jsdwrh-link" href="<?php echo esc_url( $property_url ); ?>"><?php echo esc_html( sprintf( /* translators: %s property name */ __( 'View %s', 'jsdw-review-hub' ), $card['estate_name'] ) ); ?></a>

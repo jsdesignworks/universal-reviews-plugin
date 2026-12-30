@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6
+
+- Property review dialog fallbacks no longer nest a second noscript inside a card. Long reviews in that fallback show the full text.
+
 ## 1.3.5
 
 - A hospitality property rail with one review uses the available width, and hides the range, progress track, and All reviews when there is nothing to scroll.

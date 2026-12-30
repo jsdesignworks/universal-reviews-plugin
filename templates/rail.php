@@ -62,8 +62,9 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 	<div class="jsdwrh-rail" tabindex="0" role="region" aria-label="<?php echo esc_attr__( 'Featured reviews', 'jsdw-review-hub' ); ?>">
 		<?php foreach ( $cards as $card ) : ?>
 			<?php
-			$show_full = true;
-			$context   = 'rail';
+			$show_full          = true;
+			$context            = 'rail';
+			$noscript_fallback  = false;
 			include JSDWRH_PATH . 'templates/card.php';
 			?>
 		<?php endforeach; ?>
@@ -167,9 +168,10 @@ $summary_text = \JSDW\ReviewHub\Frontend\SchemaMarkup::collection_description( i
 			<div class="jsdwrh-grid">
 				<?php foreach ( $cards as $card ) : ?>
 					<?php
-					$home      = false;
-					$show_full = true;
-					$context   = 'directory';
+					$home               = false;
+					$show_full          = true;
+					$context            = 'directory';
+					$noscript_fallback  = true;
 					include JSDWRH_PATH . 'templates/card.php';
 					?>
 				<?php endforeach; ?>

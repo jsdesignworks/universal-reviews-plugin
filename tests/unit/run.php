@@ -204,7 +204,7 @@ jsdwrh_assert( false !== strpos( $renderer_src, "__( 'Guest reviews', 'jsdw-revi
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'View more', 'jsdw-review-hub' )" ), 'classic property rails keep View more' );
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'All reviews', 'jsdw-review-hub' )" ), 'hospitality property rails use All reviews' );
 jsdwrh_assert( false !== strpos( $frontend_js, 'needsMore' ) && false !== strpos( $frontend_js, 'hideUnknown' ), 'hospitality script hides unknown sources and limits Read more' );
-jsdwrh_assert( false !== strpos( $plugin_main, '1.3.5' ), 'plugin version is 1.3.5' );
+jsdwrh_assert( false !== strpos( $plugin_main, '1.3.6' ), 'plugin version is 1.3.6' );
 $schema_src = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/Frontend/SchemaMarkup.php' );
 jsdwrh_assert( false !== strpos( $hospitality_css, ':only-child' ) && false !== strpos( $hospitality_css, 'flex-basis:100%' ), 'a single hospitality property review uses the rail width' );
 jsdwrh_assert( false !== strpos( $rail_tpl, 'single_property_review' ) && false !== strpos( $rail_tpl, 'review_count_label' ), 'hospitality property rails hide All reviews for one review and can print a singular count' );
@@ -218,6 +218,123 @@ jsdwrh_assert( false !== strpos( $rail_tpl, 'public_sources' ) && false !== strp
 jsdwrh_assert( false !== strpos( $classic_dir, 'Direct first, then newest' ) && false !== strpos( $classic_dir, "'direct' => 'Direct'" ), 'classic directory keeps Direct first sort and the Direct source option' );
 jsdwrh_assert( false !== strpos( $frontend_js, "url.searchParams.set('source'" ) && false !== strpos( $frontend_js, 'source ||' ), 'clear filters and URL sync include the source filter' );
 jsdwrh_assert( false !== strpos( $hospitality_css, 'minmax(0,.85fr) minmax(0,.7fr) minmax(0,.9fr)' ), 'hospitality toolbar keeps five filter columns from overflowing' );
+
+if ( ! function_exists( 'esc_html' ) ) {
+	function esc_html( $text ) {
+		return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+	}
+}
+if ( ! function_exists( 'esc_attr' ) ) {
+	function esc_attr( $text ) {
+		return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8' );
+	}
+}
+if ( ! function_exists( 'esc_url' ) ) {
+	function esc_url( $url ) {
+		return (string) $url;
+	}
+}
+if ( ! function_exists( '__' ) ) {
+	function __( $text, $domain = null ) {
+		return $text;
+	}
+}
+if ( ! function_exists( 'esc_html__' ) ) {
+	function esc_html__( $text, $domain = null ) {
+		return esc_html( $text );
+	}
+}
+if ( ! function_exists( 'esc_attr__' ) ) {
+	function esc_attr__( $text, $domain = null ) {
+		return esc_attr( $text );
+	}
+}
+if ( ! function_exists( 'apply_filters' ) ) {
+	function apply_filters( $hook, $value ) {
+		if ( 'jsdwrh_presentation' === $hook && ! empty( $GLOBALS['jsdwrh_test_presentation'] ) ) {
+			return $GLOBALS['jsdwrh_test_presentation'];
+		}
+		return $value;
+	}
+}
+
+require_once dirname( __DIR__, 2 ) . '/includes/Frontend/Display.php';
+require_once dirname( __DIR__, 2 ) . '/includes/Frontend/Renderer.php';
+
+$long_body = str_repeat( 'The townhouse kitchen made group meals easy and the garden stayed quiet after dinner. ', 6 );
+$long_card = array(
+	'id'           => 751,
+	'body'         => $long_body,
+	'excerpt'      => $long_body,
+	'body_length'  => strlen( $long_body ),
+	'display_name' => 'Ludivine K.',
+	'initials'     => 'LK',
+	'rating'       => 5,
+	'title'        => '',
+	'date_label'   => 'March 2026',
+	'review_date'  => '2026-03-01',
+	'source_label' => 'Direct',
+	'estate_name'  => 'Burleith Retreat',
+	'occasion'     => '',
+	'review_url'   => 'https://example.test/reviews/#review-751',
+);
+
+$render_dialog_fallback = static function ( array $card, $presentation ) {
+	$GLOBALS['jsdwrh_test_presentation'] = $presentation;
+	$home              = false;
+	$link_properties   = false;
+	$show_full         = true;
+	$context           = 'directory';
+	$noscript_fallback = true;
+	ob_start();
+	echo '<noscript><div class="jsdwrh-grid">';
+	include JSDWRH_PATH . 'templates/card.php';
+	echo '</div></noscript>';
+	return (string) ob_get_clean();
+};
+
+$dialog_hospitality = $render_dialog_fallback( $long_card, 'hospitality' );
+jsdwrh_assert( false !== strpos( $rail_tpl, '$noscript_fallback  = true' ), 'dialog noscript cards are marked as already inside a noscript fallback' );
+jsdwrh_assert( 1 === preg_match_all( '/<noscript\b/i', $dialog_hospitality ), 'a hospitality card inside the dialog noscript does not emit a nested noscript' );
+jsdwrh_assert( false === strpos( $dialog_hospitality, 'is-clamped' ), 'a hospitality dialog fallback shows the long review without clamping' );
+jsdwrh_assert( false !== strpos( $dialog_hospitality, esc_html( $long_body ) ), 'a hospitality dialog fallback includes the full review text' );
+
+$dialog_classic = $render_dialog_fallback( $long_card, 'classic' );
+jsdwrh_assert( 1 === preg_match_all( '/<noscript\b/i', $dialog_classic ), 'a classic card inside the dialog noscript does not emit a nested noscript' );
+
+$GLOBALS['jsdwrh_test_presentation'] = 'classic';
+$home              = false;
+$link_properties   = false;
+$show_full         = true;
+$context           = 'rail';
+$noscript_fallback = true;
+$card              = $long_card;
+ob_start();
+echo '<noscript>';
+include JSDWRH_PATH . 'templates/card.php';
+echo '</noscript>';
+$classic_rail_inside_noscript = (string) ob_get_clean();
+jsdwrh_assert( 1 === preg_match_all( '/<noscript\b/i', $classic_rail_inside_noscript ), 'a classic rail card rendered inside a noscript does not emit a nested noscript' );
+
+$GLOBALS['jsdwrh_test_presentation'] = 'hospitality';
+$home              = false;
+$link_properties   = false;
+$show_full         = true;
+$context           = 'rail';
+$noscript_fallback = false;
+$card              = $long_card;
+ob_start();
+include JSDWRH_PATH . 'templates/card.php';
+$rail_hospitality = (string) ob_get_clean();
+jsdwrh_assert( false !== strpos( $rail_hospitality, '<noscript>' ) && false !== strpos( $rail_hospitality, 'jsdwrh-stay-full' ), 'a long hospitality rail card still includes its own noscript fallback' );
+
+$GLOBALS['jsdwrh_test_presentation'] = 'classic';
+$context           = 'rail';
+$noscript_fallback = false;
+ob_start();
+include JSDWRH_PATH . 'templates/card.php';
+$rail_classic = (string) ob_get_clean();
+jsdwrh_assert( false !== strpos( $rail_classic, '<noscript>' ), 'a classic property rail card still includes its own noscript fallback' );
 
 echo "\n$passes passed, $failures failed\n";
 exit( $failures ? 1 : 0 );
