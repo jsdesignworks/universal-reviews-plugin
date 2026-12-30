@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.7
+
+- Review Hub Sources lists each source once in a compact row with name, status, and mode.
+- Connection fields, credentials, and source actions stay available behind Edit.
+
 ## 1.3.6
 
 - Property review dialog fallbacks no longer nest a second noscript inside a card. Long reviews in that fallback show the full text.

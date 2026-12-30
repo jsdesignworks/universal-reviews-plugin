@@ -11,4 +11,12 @@
     }
     btn.textContent = 'Copied';
   });
+
+  var hash = window.location.hash;
+  if (hash) {
+    var target = document.querySelector(hash);
+    if (target && target.tagName === 'DETAILS') {
+      target.open = true;
+    }
+  }
 })();

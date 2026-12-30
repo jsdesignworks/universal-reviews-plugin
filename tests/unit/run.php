@@ -204,7 +204,16 @@ jsdwrh_assert( false !== strpos( $renderer_src, "__( 'Guest reviews', 'jsdw-revi
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'View more', 'jsdw-review-hub' )" ), 'classic property rails keep View more' );
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'All reviews', 'jsdw-review-hub' )" ), 'hospitality property rails use All reviews' );
 jsdwrh_assert( false !== strpos( $frontend_js, 'needsMore' ) && false !== strpos( $frontend_js, 'hideUnknown' ), 'hospitality script hides unknown sources and limits Read more' );
-jsdwrh_assert( false !== strpos( $plugin_main, '1.3.6' ), 'plugin version is 1.3.6' );
+jsdwrh_assert( false !== strpos( $plugin_main, '1.3.7' ), 'plugin version is 1.3.7' );
+$menu_src  = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/Admin/Menu.php' );
+$admin_css = (string) file_get_contents( dirname( __DIR__, 2 ) . '/assets/css/admin.css' );
+jsdwrh_assert( false !== strpos( $menu_src, 'jsdwrh-source-list' ) && false !== strpos( $menu_src, '<details class="jsdwrh-source"' ), 'sources page lists each source as a compact expandable row' );
+jsdwrh_assert( false !== strpos( $menu_src, 'id="jsdwrh-ownerrez-form"' ) && false !== strpos( $menu_src, 'name="ownerrez_token"' ) && false !== strpos( $menu_src, 'id="jsdwrh-save-ownerrez"' ), 'OwnerRez credential fields and connect action stay on Sources' );
+jsdwrh_assert( false !== strpos( $menu_src, 'id="jsdwrh-guesty-form"' ) && false !== strpos( $menu_src, 'name="guesty_client_secret"' ) && false !== strpos( $menu_src, 'id="jsdwrh-save-guesty"' ), 'Guesty credential fields and connect action stay on Sources' );
+jsdwrh_assert( false !== strpos( $menu_src, 'id="jsdwrh-google-place"' ) && false !== strpos( $menu_src, 'id="jsdwrh-google-url"' ) && false !== strpos( $menu_src, 'id="jsdwrh-save-google"' ), 'Google place fields and connect action stay on Sources' );
+jsdwrh_assert( false !== strpos( $menu_src, 'id="jsdwrh-allowlist"' ) && false !== strpos( $menu_src, 'id="jsdwrh-guesty-allowlist"' ), 'OwnerRez and Guesty allowlists stay on Sources' );
+jsdwrh_assert( false === strpos( $menu_src, 'Save settings' ) || substr_count( $menu_src, 'Save settings' ) === 1, 'Sources does not add a Save settings button to every source row' );
+jsdwrh_assert( false !== strpos( $admin_css, '.jsdwrh-source-summary' ) && false !== strpos( $admin_css, 'grid-template-columns:minmax(140px,1.4fr)' ), 'sources list uses the compact admin row layout' );
 $schema_src = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/Frontend/SchemaMarkup.php' );
 jsdwrh_assert( false !== strpos( $hospitality_css, ':only-child' ) && false !== strpos( $hospitality_css, 'flex-basis:100%' ), 'a single hospitality property review uses the rail width' );
 jsdwrh_assert( false !== strpos( $rail_tpl, 'single_property_review' ) && false !== strpos( $rail_tpl, 'review_count_label' ), 'hospitality property rails hide All reviews for one review and can print a singular count' );
