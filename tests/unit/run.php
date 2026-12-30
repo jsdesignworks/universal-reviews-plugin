@@ -204,7 +204,13 @@ jsdwrh_assert( false !== strpos( $renderer_src, "__( 'Guest reviews', 'jsdw-revi
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'View more', 'jsdw-review-hub' )" ), 'classic property rails keep View more' );
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'All reviews', 'jsdw-review-hub' )" ), 'hospitality property rails use All reviews' );
 jsdwrh_assert( false !== strpos( $frontend_js, 'needsMore' ) && false !== strpos( $frontend_js, 'hideUnknown' ), 'hospitality script hides unknown sources and limits Read more' );
-jsdwrh_assert( false !== strpos( $plugin_main, '1.3.6' ), 'plugin version is 1.3.6' );
+jsdwrh_assert( false !== strpos( $plugin_main, '1.3.7' ), 'plugin version is 1.3.7' );
+$rail_stay = '';
+if ( preg_match( '/function railStayCard\\(item\\) \\{(.*?)\\n    function /s', $frontend_js, $rail_stay_match ) ) {
+	$rail_stay = $rail_stay_match[1];
+}
+jsdwrh_assert( false !== strpos( $rail_stay, 'starsNode(item.rating)' ) && false === strpos( $rail_stay, "' / 5'" ), 'hospitality dialog and detail cards render the star meter' );
+jsdwrh_assert( false !== strpos( $frontend_js, "wrap.className = 'jsdwrh-stars jsdwrh-stars--meter'" ) && false !== strpos( $frontend_js, "' out of 5 stars'" ), 'hospitality star meters keep a partial fill and an accessible label' );
 $schema_src = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/Frontend/SchemaMarkup.php' );
 jsdwrh_assert( false !== strpos( $hospitality_css, ':only-child' ) && false !== strpos( $hospitality_css, 'flex-basis:100%' ), 'a single hospitality property review uses the rail width' );
 jsdwrh_assert( false !== strpos( $rail_tpl, 'single_property_review' ) && false !== strpos( $rail_tpl, 'review_count_label' ), 'hospitality property rails hide All reviews for one review and can print a singular count' );

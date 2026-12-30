@@ -24,6 +24,22 @@
     document.documentElement.classList.toggle('jsdwrh-lock', !!on);
   }
 
+  function starsNode(rating) {
+    var wrap = document.createElement('span');
+    wrap.className = 'jsdwrh-stars jsdwrh-stars--meter';
+    wrap.setAttribute('role', 'img');
+    wrap.setAttribute('aria-label', (rating || 0) + ' out of 5 stars');
+    var track = document.createElement('span');
+    track.className = 'jsdwrh-stars-track';
+    track.setAttribute('aria-hidden', 'true');
+    var fill = document.createElement('span');
+    fill.className = 'jsdwrh-stars-fill';
+    fill.style.width = Math.max(0, Math.min(100, ((rating || 0) / 5) * 100)) + '%';
+    track.appendChild(fill);
+    wrap.appendChild(track);
+    return wrap;
+  }
+
   function trap(dialog) {
     dialog.addEventListener('keydown', function (e) {
       if (e.key !== 'Tab') return;
@@ -244,11 +260,7 @@
       article.className = 'jsdwrh-card jsdwrh-card--stay';
       var rating = document.createElement('div');
       rating.className = 'jsdwrh-stay-rating';
-      var stars = document.createElement('span');
-      stars.className = 'jsdwrh-stars';
-      stars.setAttribute('aria-label', (item.rating || 0) + ' out of 5 stars');
-      stars.textContent = (item.rating || 0) + ' / 5';
-      rating.appendChild(stars);
+      rating.appendChild(starsNode(item.rating));
       if (publicSource(item)) {
         var src = document.createElement('span');
         src.className = 'jsdwrh-source';
@@ -432,22 +444,6 @@
     var detail = document.getElementById(root.id + '-detail');
     var lastFocus = null;
     var loading = false;
-
-    function starsNode(rating) {
-      var wrap = document.createElement('span');
-      wrap.className = 'jsdwrh-stars jsdwrh-stars--meter';
-      wrap.setAttribute('role', 'img');
-      wrap.setAttribute('aria-label', (rating || 0) + ' out of 5 stars');
-      var track = document.createElement('span');
-      track.className = 'jsdwrh-stars-track';
-      track.setAttribute('aria-hidden', 'true');
-      var fill = document.createElement('span');
-      fill.className = 'jsdwrh-stars-fill';
-      fill.style.width = Math.max(0, Math.min(100, ((rating || 0) / 5) * 100)) + '%';
-      track.appendChild(fill);
-      wrap.appendChild(track);
-      return wrap;
-    }
 
     function openStayDetail(id) {
       if (!detail) return;

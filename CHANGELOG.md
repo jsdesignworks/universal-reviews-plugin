@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.7
+
+- Hospitality property review dialogs and the single-review popup show the same star meter as the property rail, including partial stars. The accessible label stays "N out of 5 stars".
+
 ## 1.3.6
 
 - Property review dialog fallbacks no longer nest a second noscript inside a card. Long reviews in that fallback show the full text.
