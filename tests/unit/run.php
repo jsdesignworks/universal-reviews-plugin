@@ -204,7 +204,8 @@ jsdwrh_assert( false !== strpos( $renderer_src, "__( 'Guest reviews', 'jsdw-revi
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'View more', 'jsdw-review-hub' )" ), 'classic property rails keep View more' );
 jsdwrh_assert( false !== strpos( $rail_tpl, "__( 'All reviews', 'jsdw-review-hub' )" ), 'hospitality property rails use All reviews' );
 jsdwrh_assert( false !== strpos( $frontend_js, 'needsMore' ) && false !== strpos( $frontend_js, 'hideUnknown' ), 'hospitality script hides unknown sources and limits Read more' );
-jsdwrh_assert( false !== strpos( $plugin_main, '1.3.7' ), 'plugin version is 1.3.7' );
+jsdwrh_assert( false !== strpos( $plugin_main, '1.3.8' ), 'plugin version is 1.3.8' );
+jsdwrh_assert( false !== strpos( $frontend_js, "var state = { cursor: '', limit: 24, items: [], total: 0, abort: null };" ) && false !== strpos( $frontend_js, "params.set('limit', String(state.limit));" ) && false === strpos( $frontend_js, "params.set('limit', '3');" ), 'property All reviews dialogs request 24 reviews on every page' );
 $rail_stay = '';
 if ( preg_match( '/function railStayCard\\(item\\) \\{(.*?)\\n    function /s', $frontend_js, $rail_stay_match ) ) {
 	$rail_stay = $rail_stay_match[1];

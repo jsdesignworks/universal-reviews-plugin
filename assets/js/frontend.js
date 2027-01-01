@@ -138,7 +138,7 @@
       if (railClose) railClose.addEventListener('click', function () { detail.close(); });
     }
 
-    var state = { cursor: '', limit: 3, items: [], total: 0, abort: null };
+    var state = { cursor: '', limit: 24, items: [], total: 0, abort: null };
 
     function fillSelect(sel, values, blank) {
       if (!sel) return;
@@ -309,7 +309,7 @@
       var tools = qs(dialog, '[data-jsdwrh-dialog-tools]');
       var params = new URLSearchParams();
       params.set('estate_id', root.getAttribute('data-estate') || '');
-      params.set('limit', '3');
+      params.set('limit', String(state.limit));
       params.set('sort', (qs(tools, '[name=sort]') || {}).value || defaultSort);
       var q = (qs(tools, '[name=q]') || {}).value || '';
       var source = (qs(tools, '[name=source]') || {}).value || '';

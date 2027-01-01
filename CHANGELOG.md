@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.8
+
+- Property All reviews dialogs load 24 reviews on the first page and on each Load more. Load more stays hidden when the current filters leave 24 or fewer reviews.
+
 ## 1.3.7
 
 - Hospitality property review dialogs and the single-review popup show the same star meter as the property rail, including partial stars. The accessible label stays "N out of 5 stars".
